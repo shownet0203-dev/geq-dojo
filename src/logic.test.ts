@@ -113,3 +113,22 @@ describe('game', () => {
     expect(formatOctaves(0, 1)).toBe('0');
   });
 });
+
+describe('noise', async () => {
+  const { pinkNoise } = await import('./noise');
+  it('normalizes to the requested peak', () => {
+    const n = pinkNoise(48000, 0.9);
+    const peak = n.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    expect(peak).toBeCloseTo(0.9, 5);
+  });
+  it('has more low than high frequency energy', () => {
+    const n = pinkNoise(1 << 16);
+    // 隣り合うサンプルの差（高域成分）より、値そのもの（全帯域）のほうが大きい
+    let diff = 0, sum = 0;
+    for (let i = 1; i < n.length; i++) {
+      diff += (n[i] - n[i - 1]) ** 2;
+      sum += n[i] ** 2;
+    }
+    expect(diff / sum).toBeLessThan(1);
+  });
+});

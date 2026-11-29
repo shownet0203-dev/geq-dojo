@@ -1,11 +1,11 @@
 import { REGION_LABEL } from '../bands';
-import type { Settings } from '../storage';
+import { SOURCE_LABEL, type Settings } from '../storage';
 import { h, icon, ICONS } from './dom';
 
 export function settingChips(s: Settings): HTMLElement {
   const chips = [
     `${s.bands}バンド`,
-    'ハウリングのみ',
+    SOURCE_LABEL[s.source],
     `判定 -${s.threshold}dB`,
     s.range === 'all' ? '全域' : REGION_LABEL[s.range],
     s.timeLimit ? `${s.timeLimit}秒` : null,

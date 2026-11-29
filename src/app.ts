@@ -2,7 +2,13 @@ import type { AudioEngine } from './audio';
 import type { QuestionResult } from './game';
 import type { Settings, Store } from './storage';
 
-export type ScreenName = 'top' | 'safety' | 'settings' | 'training' | 'summary';
+export type ScreenName = 'top' | 'safety' | 'settings' | 'training' | 'summary' | 'practice';
+
+export interface PracticeData {
+  bands?: import('./bands').BandCount;
+  /** 強調表示するバンドのインデックス（苦手帯域） */
+  highlight?: number[];
+}
 
 export interface SummaryData {
   results: QuestionResult[];

@@ -38,3 +38,17 @@ export function freqLabel(f: number): string {
   if (f >= 1000) return `${Number((f / 1000).toFixed(2))}k`;
   return `${f}`;
 }
+
+/** 練習モードで表示する、帯域の聴こえ方の目安 */
+export function bandCharacter(f: number): string {
+  if (f <= 40) return '超低域。音というより振動。空調やステージの床鳴り';
+  if (f <= 80) return 'キックやベースの胴鳴り。ハウリングは「ブーン」とうなる';
+  if (f <= 160) return '低音の太さ。出すぎると全体がこもる';
+  if (f <= 315) return '声や楽器の暖かさ。出すぎると濁る';
+  if (f <= 630) return '鼻にかかった「ボー」というこもり';
+  if (f <= 1250) return '声の芯。電話の声のような帯域';
+  if (f <= 2500) return '声の存在感。ボーカルマイクのハウリングが出やすい';
+  if (f <= 5000) return '子音の明瞭さ。耳に刺さりやすい';
+  if (f <= 8000) return '「サ行」の歯擦音、シンバルのアタック';
+  return '空気感やきらびやかさ。年齢とともに聞こえにくくなる帯域';
+}

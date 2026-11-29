@@ -2,6 +2,7 @@ import './style.css';
 import type { App, Screen, ScreenName } from './app';
 import { AudioEngine } from './audio';
 import { loadStore, saveStore } from './storage';
+import { practiceScreen } from './ui/practice';
 import { safetyScreen } from './ui/safety';
 import { settingsScreen } from './ui/settings';
 import { summaryScreen } from './ui/summary';
@@ -14,6 +15,7 @@ const screens: Record<ScreenName, Screen> = {
   settings: settingsScreen,
   training: trainingScreen,
   summary: summaryScreen,
+  practice: practiceScreen,
 };
 
 const root = document.getElementById('app')!;

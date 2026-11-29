@@ -1,8 +1,15 @@
 // Web Audio によるハウリング音の生成と聴覚保護（マスター音量の上限 + リミッター）
+import { pinkNoise } from './noise';
+import type { Source } from './storage';
 
 const MAX_MASTER = 0.5; // 音量スライダー最大でもこの倍率まで
 const HOWL_BASE = 0.5;
 const FADE_IN = 1.5; // ハウリングはいきなり大音量にしない
+
+/** 背景音（ハウリングの下で流す音）の音量。ハウリングが埋もれすぎない程度にする */
+// 実測 RMS（ノイズ約0.18、音楽0.075、声0.045）から、3 種がほぼ同じ聞こえの大きさ（RMS 約0.054）になるようにそろえる
+const BED_GAIN: Record<Exclude<Source, 'howl'>, number> = { noise: 0.3, music: 0.7, voice: 1.2 };
+const BED_FILES: Record<'music' | 'voice', string> = { music: 'audio/music.mp3', voice: 'audio/voice.mp3' };
 
 interface Howl {
   sources: OscillatorNode[];
@@ -21,6 +28,9 @@ export class AudioEngine {
   private volume = 0.4;
   private howl: Howl | null = null;
   private tones = new Set<Tone>();
+  private bed: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private bedToken = 0;
+  private buffers = new Map<string, Promise<AudioBuffer>>();
 
   /** ユーザー操作のハンドラ内で呼ぶこと（iOS Safari の自動再生制限） */
   ensure(): AudioContext {
@@ -141,13 +151,13 @@ export class AudioEngine {
     osc.onended = () => this.tones.delete(tone);
   }
 
-  /** 音量チェック用の 1kHz テスト音（止めるまで鳴る） */
-  startTestTone(): void {
+  /** 止めるまで鳴り続ける純音（音量チェックの 1kHz、練習モードの純音版） */
+  startTone(freq: number): void {
     this.stopTones();
     const ctx = this.ensure();
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
-    osc.frequency.value = 1000;
+    osc.frequency.value = freq;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(HOWL_BASE, now + 0.3);
@@ -156,6 +166,73 @@ export class AudioEngine {
     const tone = { osc, gain };
     this.tones.add(tone);
     osc.onended = () => this.tones.delete(tone);
+  }
+
+  startTestTone(): void {
+    this.startTone(1000);
+  }
+
+  /** 背景音のバッファを読み込む（音楽・声はその音源を選んだときだけダウンロードする） */
+  loadBed(source: Exclude<Source, 'howl'>): Promise<AudioBuffer> {
+    const ctx = this.ensure();
+    let p = this.buffers.get(source);
+    if (!p) {
+      if (source === 'noise') {
+        const len = ctx.sampleRate * 6;
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        buf.copyToChannel(pinkNoise(len) as Float32Array<ArrayBuffer>, 0);
+        p = Promise.resolve(buf);
+      } else {
+        p = fetch(`${import.meta.env.BASE_URL}${BED_FILES[source]}`)
+          .then((r) => {
+            if (!r.ok) throw new Error(`${r.status}`);
+            return r.arrayBuffer();
+          })
+          .then((data) => ctx.decodeAudioData(data));
+        p.catch(() => this.buffers.delete(source)); // 失敗したら次回また読み込む
+      }
+      this.buffers.set(source, p);
+    }
+    return p;
+  }
+
+  /** 背景音をループ再生する。読み込みに失敗したら false */
+  async startBed(source: Source): Promise<boolean> {
+    this.stopBed(0.05);
+    if (source === 'howl') return true;
+    const token = ++this.bedToken;
+    let buf: AudioBuffer;
+    try {
+      buf = await this.loadBed(source);
+    } catch {
+      return false;
+    }
+    if (token !== this.bedToken || !this.ctx) return true; // 読み込み中に止められた
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(BED_GAIN[source], now + 1);
+    src.connect(gain).connect(this.master!);
+    // 毎回同じ所から始まらないように、ランダムな位置から再生する
+    src.start(now, Math.random() * buf.duration);
+    this.bed = { src, gain };
+    return true;
+  }
+
+  stopBed(fade = 0.4): void {
+    this.bedToken++;
+    if (!this.bed || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const { src, gain } = this.bed;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(gain.gain.value, now);
+    gain.gain.linearRampToValueAtTime(0, now + fade);
+    src.stop(now + fade + 0.05);
+    this.bed = null;
   }
 
   stopTones(fade = 0.05): void {
@@ -173,5 +250,6 @@ export class AudioEngine {
   stopAll(): void {
     this.stopHowl(0.1);
     this.stopTones();
+    this.stopBed(0.1);
   }
 }

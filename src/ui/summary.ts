@@ -1,7 +1,7 @@
 import type { Screen, SummaryData } from '../app';
 import { bandsFor, freqLabel } from '../bands';
 import { MAX_PER_QUESTION } from '../scoring';
-import { bestKey } from '../storage';
+import { bestKey, SOURCE_LABEL } from '../storage';
 import { h } from './dom';
 
 const BREAK_AFTER_MS = 30 * 60 * 1000;
@@ -20,7 +20,7 @@ export const summaryScreen: Screen = (app, root, raw) => {
   const near = results.filter((r) => r.score.distance === 1 || r.score.distance === 2).length;
   const miss = results.length - perfect - near;
 
-  const key = bestKey(s.bands, s.count);
+  const key = bestKey(s.bands, s.count, s.source);
   const prev = app.store.best[key];
   const isBest = prev == null || total > prev;
   if (isBest) app.store.best[key] = total;
@@ -29,6 +29,7 @@ export const summaryScreen: Screen = (app, root, raw) => {
     bands: s.bands,
     count: s.count,
     threshold: s.threshold,
+    source: s.source,
     score: total,
     max,
     perfect,
@@ -40,6 +41,9 @@ export const summaryScreen: Screen = (app, root, raw) => {
   const needBreak = app.playStartedAt !== null && Date.now() - app.playStartedAt > BREAK_AFTER_MS;
   if (needBreak) app.playStartedAt = null;
 
+  /** はずれ・おしいだった正解帯域（練習モードで強調する） */
+  const weakBands = () => ({ bands: s.bands, highlight: results.filter((r) => r.score.distance !== 0).map((r) => r.correctIndex) });
+
   const stat = (n: number, label: string, cls: string) =>
     h('div', { class: 'panel stat-box' }, h('div', { class: `mono stat-big ${cls}` }, String(n)), h('div', { class: 'tiny muted' }, label));
 
@@ -50,7 +54,7 @@ export const summaryScreen: Screen = (app, root, raw) => {
       h(
         'div',
         { class: 'summary-head' },
-        h('span', { class: 'muted small' }, `セッション終了 · ${s.bands}バンド · 判定 -${s.threshold}dB`),
+        h('span', { class: 'muted small' }, `セッション終了 · ${s.bands}バンド · ${SOURCE_LABEL[s.source]} · 判定 -${s.threshold}dB`),
         h('span', { class: 'mono total' }, String(total)),
         h('span', { class: 'muted small' }, `/ ${max} 点　`, isBest && total > 0 ? h('b', { class: 'ok-text' }, 'ベスト更新！') : null),
       ),
@@ -76,7 +80,12 @@ export const summaryScreen: Screen = (app, root, raw) => {
         'div',
         { class: 'stack' },
         h('button', { type: 'button', class: 'btn primary big', onclick: () => app.go('safety') }, 'もう一度'),
-        h('button', { type: 'button', class: 'btn secondary', onclick: () => app.go('top') }, 'トップへ'),
+        h(
+          'div',
+          { class: 'two-col' },
+          h('button', { type: 'button', class: 'btn secondary', onclick: () => app.go('practice', weakBands()) }, '苦手帯域を練習'),
+          h('button', { type: 'button', class: 'btn secondary', onclick: () => app.go('top') }, 'トップへ'),
+        ),
       ),
     ),
   );

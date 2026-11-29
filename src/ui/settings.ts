@@ -3,6 +3,13 @@ import { DEFAULT_SETTINGS, type Settings } from '../storage';
 import { backHeader } from './common';
 import { h } from './dom';
 
+const sourceNote: Record<Settings['source'], string> = {
+  howl: 'ハウリング音だけを聴き分けます。',
+  noise: 'ピンクノイズに埋もれたハウリングを聴き分けます。',
+  music: '音楽の上に重なったハウリングを聴き分けます（初回のみ音源をダウンロード）。',
+  voice: 'スピーチの上に重なったハウリングを聴き分けます（初回のみ音源をダウンロード）。',
+};
+
 type Opt<K extends keyof Settings> = { value: Settings[K]; label: string };
 
 export const settingsScreen: Screen = (app, root) => {
@@ -48,6 +55,13 @@ export const settingsScreen: Screen = (app, root) => {
         { value: 15, label: '15（かんたん）' },
         { value: 31, label: '31（標準）' },
       ]),
+      group('source', '音源', [
+        { value: 'howl', label: 'ハウリング' },
+        { value: 'noise', label: 'ノイズ' },
+        { value: 'music', label: '音楽' },
+        { value: 'voice', label: '声' },
+      ]),
+      h('p', { class: 'muted small' }, sourceNote[s.source]),
       group('range', '出題帯域', [
         { value: 'all', label: '全域' },
         { value: 'low', label: '低域' },
@@ -74,7 +88,7 @@ export const settingsScreen: Screen = (app, root) => {
         { value: 'mixer', label: 'ミキサー風' },
         { value: 'flat', label: 'フラット' },
       ]),
-      h('p', { class: 'muted small' }, '音源の切り替え（ノイズ・音楽・声）と上級オプションは次のバージョンで追加予定です。'),
+      h('p', { class: 'muted small' }, '上級オプション（周波数ずらし・2か所同時）は次のバージョンで追加予定です。'),
       h(
         'div',
         { class: 'row-between' },

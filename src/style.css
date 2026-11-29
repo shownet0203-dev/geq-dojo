@@ -260,3 +260,28 @@ input[type='range'] { width: 100%; accent-color: var(--accent); min-height: 32px
 .tr { display: grid; grid-template-columns: 36px 1fr 1fr 56px; align-items: center; padding: 0 14px; min-height: 36px; font-size: 13px; border-bottom: 1px solid var(--line); }
 .tr:last-child { border-bottom: 0; }
 .tr.th { font-size: 11px; color: var(--muted); }
+
+/* ===== 練習モード ===== */
+.practice { max-width: 1100px; margin: 0 auto; gap: 14px; }
+.practice-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.practice-controls { display: flex; gap: 8px; flex-wrap: wrap; margin-right: auto; }
+.practice-controls .seg { padding: 0 12px; white-space: nowrap; }
+.practice-readout { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 84px; text-align: left; flex-wrap: wrap; }
+.howl-dot.on.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+.practice-freq { font-size: 40px; font-weight: 700; color: var(--accent); }
+.practice-freq small { font-size: 18px; margin-left: 4px; }
+.practice-desc { display: flex; flex-direction: column; gap: 2px; max-width: 320px; }
+.practice-grid { display: grid; grid-template-columns: repeat(var(--cols, 16), minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 760px) { .practice-grid { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); } }
+.band-key { min-height: 52px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; font-weight: 700; padding: 0; }
+.band-key small { font-size: 9px; font-weight: 400; color: var(--miss); }
+.band-key.weak { border-color: var(--miss); }
+.band-key.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.band-key.on small { color: var(--accent-fg); }
+.practice-volume { display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-top: auto; }
+.practice-volume .grow { flex: 1; min-width: 200px; }
+.practice-volume .notice-line { margin-top: 0; }
+@media (max-width: 600px) {
+  .practice-readout { min-height: 72px; gap: 10px; }
+  .practice-freq { font-size: 32px; }
+}

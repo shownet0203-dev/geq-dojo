@@ -3,12 +3,21 @@ import type { BandCount, Range } from './bands';
 const KEY = 'geq-dojo:v1';
 
 export type Theme = 'mixer' | 'flat';
+export type Source = 'howl' | 'noise' | 'music' | 'voice';
+
+export const SOURCE_LABEL: Record<Source, string> = {
+  howl: 'ハウリングのみ',
+  noise: 'ピンクノイズ',
+  music: '音楽',
+  voice: '声',
+};
 
 export interface Settings {
   bands: BandCount;
   threshold: 3 | 6 | 9 | 12;
   count: 5 | 10 | 20;
   theme: Theme;
+  source: Source;
   range: Range;
   timeLimit: 0 | 15 | 30;
   volume: number; // 0..1
@@ -20,6 +29,7 @@ export interface SessionRecord {
   bands: BandCount;
   count: number;
   threshold: number;
+  source?: Source;
   score: number;
   max: number;
   perfect: number;
@@ -38,14 +48,15 @@ export const DEFAULT_SETTINGS: Settings = {
   threshold: 6,
   count: 10,
   theme: 'mixer',
+  source: 'howl',
   range: 'all',
   timeLimit: 0,
   volume: 0.4,
   skipNotice: false,
 };
 
-export function bestKey(bands: BandCount, count: number): string {
-  return `${bands}-${count}`;
+export function bestKey(bands: BandCount, count: number, source: Source = 'howl'): string {
+  return source === 'howl' ? `${bands}-${count}` : `${bands}-${count}-${source}`;
 }
 
 export function loadStore(): Store {

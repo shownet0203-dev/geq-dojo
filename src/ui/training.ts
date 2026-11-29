@@ -192,7 +192,14 @@ export const trainingScreen: Screen = (app, root) => {
     state = 'playing';
     updateHeader();
     app.audio.startHowl(correctFreq());
+    startBed();
     onGainChange();
+  }
+
+  function startBed() {
+    void app.audio.startBed(s.source).then((ok) => {
+      if (!ok && state === 'playing') msgEl.textContent = '背景音を読み込めませんでした（ハウリングのみで続行）';
+    });
   }
 
   function onGainChange() {
@@ -221,6 +228,7 @@ export const trainingScreen: Screen = (app, root) => {
     stopClock();
     state = 'result';
     app.audio.stopHowl(kind === 'solved' ? 0.8 : 0.3);
+    app.audio.stopBed(0.8);
     renderMeter(0);
     faders.forEach((f) => f.setDisabled(true));
     hintBtn.disabled = giveUpBtn.disabled = flatBtn.disabled = true;
@@ -358,6 +366,7 @@ export const trainingScreen: Screen = (app, root) => {
           runStart = performance.now();
           running = true;
           app.audio.startHowl(correctFreq());
+          startBed();
           onGainChange();
         },
       },
