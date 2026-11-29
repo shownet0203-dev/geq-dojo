@@ -287,8 +287,10 @@ input[type='range'] { width: 100%; accent-color: var(--accent); min-height: 32px
 .band-key.weak { border-color: var(--miss); }
 .band-key.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .band-key.on small { color: var(--accent-fg); }
-.practice-volume { display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-top: auto; }
-.practice-volume .grow { flex: 1; min-width: 200px; }
+.practice-volume { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 12px 20px; margin-top: auto; }
+.practice-volume .notice-line { grid-column: 1 / -1; }
+@media (max-width: 700px) { .practice-volume { grid-template-columns: minmax(0, 1fr); } }
+.practice-volume .grow { min-width: 0; }
 .practice-volume .notice-line { margin-top: 0; }
 @media (max-width: 600px) {
   .practice-readout { min-height: 72px; gap: 10px; }

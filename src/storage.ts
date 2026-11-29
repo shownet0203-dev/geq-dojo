@@ -25,6 +25,8 @@ export interface Settings {
   /** 上級: 2 か所同時にハウリング */
   dual: boolean;
   volume: number; // 0..1
+  /** スマホ・ノートPCのスピーカー向けに、低音へ倍音を足して聞こえやすくする */
+  speakerAssist: boolean;
   skipNotice: boolean;
 }
 
@@ -68,6 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
   offset: false,
   dual: false,
   volume: 0.4,
+  speakerAssist: false,
   skipNotice: false,
 };
 

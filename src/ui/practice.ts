@@ -1,6 +1,6 @@
 import type { PracticeData, Screen } from '../app';
 import { bandCharacter, bandsFor, freqLabel, REGION_LABEL, regionOf, type BandCount } from '../bands';
-import { backHeader } from './common';
+import { backHeader, speakerAssistToggle } from './common';
 import { h, icon, ICONS } from './dom';
 
 type Mode = 'howl' | 'pure';
@@ -130,6 +130,17 @@ export const practiceScreen: Screen = (app, root, raw) => {
         'div',
         { class: 'practice-volume' },
         h('label', { class: 'stack-s grow' }, h('span', { class: 'muted small' }, 'アプリ内音量'), slider),
+        h(
+          'div',
+          { class: 'toggle-list grow' },
+          speakerAssistToggle(app, () => {
+            // 鳴っている音に補正の切り替えを反映する
+            const f = playing;
+            if (f === null) return;
+            playing = null;
+            play(f);
+          }),
+        ),
         h('p', { class: 'notice-line' }, icon(ICONS.warn, 16), h('span', null, '音量に注意して、ヘッドホンでは時々休憩してください。')),
       ),
     ),

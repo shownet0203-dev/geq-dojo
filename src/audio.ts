@@ -1,4 +1,5 @@
 // Web Audio によるハウリング音の生成と聴覚保護（マスター音量の上限 + リミッター）
+import { assistHarmonics } from './assist';
 import { pinkNoise } from './noise';
 import type { Source } from './storage';
 
@@ -19,7 +20,7 @@ interface Howl {
 }
 
 interface Tone {
-  osc: OscillatorNode;
+  oscs: OscillatorNode[];
   gain: GainNode;
 }
 
@@ -27,6 +28,7 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private volume = 0.4;
+  private speakerAssist = false;
   private howls: Howl[] = [];
   private tones = new Set<Tone>();
   private bed: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
@@ -59,6 +61,36 @@ export class AudioEngine {
     if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.volume * MAX_MASTER, this.ctx.currentTime, 0.02);
   }
 
+  /** スピーカー補正（低音に倍音を足す）のオン・オフ。次に鳴らす音から反映 */
+  setSpeakerAssist(on: boolean): void {
+    this.speakerAssist = on;
+  }
+
+  /**
+   * サイン波（必要ならスピーカー補正の倍音つき）を作って dest につなぐ。
+   * vib を渡すと、各倍音にも同じ比率のピッチのゆらぎをかける。
+   */
+  private voice(ctx: AudioContext, freq: number, dest: AudioNode, vib?: OscillatorNode, vibRatio = 0.002): OscillatorNode[] {
+    const parts = [{ ratio: 1, gain: 1 }, ...(this.speakerAssist ? assistHarmonics(freq) : [])];
+    return parts.map(({ ratio, gain }) => {
+      const osc = ctx.createOscillator();
+      osc.frequency.value = freq * ratio;
+      if (vib) {
+        const depth = ctx.createGain();
+        depth.gain.value = freq * ratio * vibRatio;
+        vib.connect(depth).connect(osc.frequency);
+      }
+      if (gain === 1) {
+        osc.connect(dest);
+      } else {
+        const g = ctx.createGain();
+        g.gain.value = gain;
+        osc.connect(g).connect(dest);
+      }
+      return osc;
+    });
+  }
+
   startHowl(freq: number): void {
     this.startHowls([freq]);
   }
@@ -83,15 +115,10 @@ export class AudioEngine {
       tremDepth.gain.value = 0.12;
       tremLfo.connect(tremDepth).connect(trem.gain);
 
-      // 基音 + わずかなピッチのゆらぎ
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
+      // 基音 + わずかなピッチのゆらぎ（スピーカー補正がオンなら低音に倍音を足す）
       const vib = ctx.createOscillator();
       vib.frequency.value = 5.3 + n * 0.8;
-      const vibDepth = ctx.createGain();
-      vibDepth.gain.value = freq * 0.002;
-      vib.connect(vibDepth).connect(osc.frequency);
+      const oscs = this.voice(ctx, freq, level, vib);
 
       // 小さな 2 倍音（スピーカーの歪み感）
       const osc2 = ctx.createOscillator();
@@ -101,12 +128,11 @@ export class AudioEngine {
       vib.connect(vibDepth2).connect(osc2.frequency);
       const g2 = ctx.createGain();
       g2.gain.value = 0.05;
-
-      osc.connect(level);
       osc2.connect(g2).connect(level);
+
       level.connect(trem).connect(this.master!);
 
-      const sources = [osc, osc2, vib, tremLfo];
+      const sources = [...oscs, osc2, vib, tremLfo];
       sources.forEach((src) => src.start(now));
       return { sources, level, rampEnd: now + FADE_IN, base };
     });
@@ -146,19 +172,20 @@ export class AudioEngine {
     this.stopTones();
     const ctx = this.ensure();
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    osc.frequency.value = freq;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(0.4, now + 0.05);
     gain.gain.setValueAtTime(0.4, now + dur - 0.15);
     gain.gain.linearRampToValueAtTime(0, now + dur);
-    osc.connect(gain).connect(this.master!);
-    osc.start(now);
-    osc.stop(now + dur + 0.05);
-    const tone = { osc, gain };
+    gain.connect(this.master!);
+    const oscs = this.voice(ctx, freq, gain);
+    oscs.forEach((o) => {
+      o.start(now);
+      o.stop(now + dur + 0.05);
+    });
+    const tone = { oscs, gain };
     this.tones.add(tone);
-    osc.onended = () => this.tones.delete(tone);
+    oscs[0].onended = () => this.tones.delete(tone);
   }
 
   /** 止めるまで鳴り続ける純音（音量チェックの 1kHz、練習モードの純音版） */
@@ -166,16 +193,15 @@ export class AudioEngine {
     this.stopTones();
     const ctx = this.ensure();
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    osc.frequency.value = freq;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(HOWL_BASE, now + 0.3);
-    osc.connect(gain).connect(this.master!);
-    osc.start(now);
-    const tone = { osc, gain };
+    gain.connect(this.master!);
+    const oscs = this.voice(ctx, freq, gain);
+    oscs.forEach((o) => o.start(now));
+    const tone = { oscs, gain };
     this.tones.add(tone);
-    osc.onended = () => this.tones.delete(tone);
+    oscs[0].onended = () => this.tones.delete(tone);
   }
 
   startTestTone(): void {
@@ -252,7 +278,7 @@ export class AudioEngine {
       t.gain.gain.cancelScheduledValues(now);
       t.gain.gain.setValueAtTime(t.gain.gain.value, now);
       t.gain.gain.linearRampToValueAtTime(0, now + fade);
-      t.osc.stop(now + fade + 0.02);
+      t.oscs.forEach((o) => o.stop(now + fade + 0.02));
     }
     this.tones.clear();
   }

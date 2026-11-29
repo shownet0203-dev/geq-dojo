@@ -193,3 +193,17 @@ describe('noise', async () => {
     expect(diff / sum).toBeLessThan(1);
   });
 });
+
+describe('speaker assist', async () => {
+  const { assistAmount, assistHarmonics } = await import('./assist');
+  it('is full for very low and off above 250Hz', () => {
+    expect(assistAmount(40)).toBe(1);
+    expect(assistAmount(250)).toBe(0);
+    expect(assistAmount(1000)).toBe(0);
+    expect(assistAmount(150)).toBeCloseTo(0.5);
+  });
+  it('adds 2nd to 5th harmonics only for low notes', () => {
+    expect(assistHarmonics(50).map((h) => h.ratio)).toEqual([2, 3, 4, 5]);
+    expect(assistHarmonics(2000)).toEqual([]);
+  });
+});
