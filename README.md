@@ -17,6 +17,8 @@ npm run build    # dist/ に静的ファイルを出力
 
 ## 公開
 
+https://shownet0203-dev.github.io/geq-dojo/ （`main` にプッシュすると GitHub Actions で自動デプロイ）
+
 `npm run build` で作られた `dist/` を、GitHub Pages や Cloudflare Pages などの無料の静的ホスティングに置くだけで動きます（`base: './'` のため、サブパスでも動作します）。
 
 ## 仕組み
