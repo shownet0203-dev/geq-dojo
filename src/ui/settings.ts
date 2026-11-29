@@ -1,6 +1,6 @@
 import type { Screen } from '../app';
 import { DEFAULT_SETTINGS, type Settings } from '../storage';
-import { backHeader, speakerAssistToggle } from './common';
+import { backHeader } from './common';
 import { h } from './dom';
 
 const sourceNote: Record<Settings['source'], string> = {
@@ -89,8 +89,8 @@ export const settingsScreen: Screen = (app, root) => {
         { value: 5, label: '5問' },
         { value: 10, label: '10問' },
         { value: 20, label: '20問' },
+        { value: 0, label: '無制限' },
       ]),
-      h('div', { class: 'stack-s' }, h('span', { class: 'muted small' }, '再生'), h('div', { class: 'toggle-list' }, speakerAssistToggle(app))),
       group('theme', 'テーマ', [
         { value: 'mixer', label: 'ミキサー風' },
         { value: 'flat', label: 'フラット' },
@@ -115,8 +115,8 @@ export const settingsScreen: Screen = (app, root) => {
             type: 'button',
             class: 'link-btn',
             onclick: () => {
-              const { volume, skipNotice, speakerAssist } = s;
-              Object.assign(s, DEFAULT_SETTINGS, { volume, skipNotice, speakerAssist });
+              const { volume, skipNotice } = s;
+              Object.assign(s, DEFAULT_SETTINGS, { volume, skipNotice });
               app.save();
               app.applyTheme();
               app.go('settings');

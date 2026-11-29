@@ -41,8 +41,8 @@ export const topScreen: Screen = (app, root) => {
       h(
         'div',
         { class: 'panel row-between' },
-        h('span', { class: 'muted' }, `ベスト（${s.bands}バンド・${SOURCE_LABEL[s.source]}${s.offset ? '・ずらし' : ''}${s.dual ? '・2か所' : ''}・${s.count}問）`),
-        h('span', { class: 'mono big-num' }, best != null ? String(best) : '—'),
+        h('span', { class: 'muted' }, `${s.count ? 'ベスト' : 'ベスト平均'}（${s.bands}バンド・${SOURCE_LABEL[s.source]}${s.offset ? '・ずらし' : ''}${s.dual ? '・2か所' : ''}・${s.count ? `${s.count}問` : '無制限'}）`),
+        h('span', { class: 'mono big-num' }, best != null ? (s.count ? String(best) : `${best}点/問`) : '—'),
       ),
       h(
         'p',

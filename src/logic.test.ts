@@ -154,8 +154,15 @@ describe('advanced options', () => {
 describe('game', () => {
   it('filters by range', () => {
     const low = allowedIndices(BANDS_31, 'low').map((i) => BANDS_31[i]);
-    expect(low.every((f) => f <= 200)).toBe(true);
-    expect(low).toHaveLength(11);
+    expect(low).toEqual([63, 80, 100, 125, 160, 200]);
+  });
+  it('never asks for unplayable bands', () => {
+    const all = allowedIndices(BANDS_31, 'all').map((i) => BANDS_31[i]);
+    expect(Math.min(...all)).toBe(63);
+    expect(Math.max(...all)).toBe(12500);
+    const all15 = allowedIndices(BANDS_15, 'all').map((i) => BANDS_15[i]);
+    expect(all15).not.toContain(40);
+    expect(all15).not.toContain(16000);
   });
   it('generates questions without immediate repeats', () => {
     let seed = 1;
@@ -194,16 +201,3 @@ describe('noise', async () => {
   });
 });
 
-describe('speaker assist', async () => {
-  const { assistAmount, assistHarmonics } = await import('./assist');
-  it('is full for very low and off above 250Hz', () => {
-    expect(assistAmount(40)).toBe(1);
-    expect(assistAmount(250)).toBe(0);
-    expect(assistAmount(1000)).toBe(0);
-    expect(assistAmount(150)).toBeCloseTo(0.5);
-  });
-  it('adds 2nd to 5th harmonics only for low notes', () => {
-    expect(assistHarmonics(50).map((h) => h.ratio)).toEqual([2, 3, 4, 5]);
-    expect(assistHarmonics(2000)).toEqual([]);
-  });
-});

@@ -15,7 +15,8 @@ export const SOURCE_LABEL: Record<Source, string> = {
 export interface Settings {
   bands: BandCount;
   threshold: 3 | 6 | 9 | 12;
-  count: 5 | 10 | 20;
+  /** 0 = 無制限（自分で終了するまで続く） */
+  count: 0 | 5 | 10 | 20;
   theme: Theme;
   source: Source;
   range: Range;
@@ -25,8 +26,6 @@ export interface Settings {
   /** 上級: 2 か所同時にハウリング */
   dual: boolean;
   volume: number; // 0..1
-  /** スマホ・ノートPCのスピーカー向けに、低音へ倍音を足して聞こえやすくする */
-  speakerAssist: boolean;
   skipNotice: boolean;
 }
 
@@ -62,7 +61,7 @@ export interface Store {
 export const DEFAULT_SETTINGS: Settings = {
   bands: 31,
   threshold: 6,
-  count: 10,
+  count: 0,
   theme: 'mixer',
   source: 'howl',
   range: 'all',
@@ -70,7 +69,6 @@ export const DEFAULT_SETTINGS: Settings = {
   offset: false,
   dual: false,
   volume: 0.4,
-  speakerAssist: false,
   skipNotice: false,
 };
 

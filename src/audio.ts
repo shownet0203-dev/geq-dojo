@@ -1,5 +1,4 @@
 // Web Audio によるハウリング音の生成と聴覚保護（マスター音量の上限 + リミッター）
-import { assistHarmonics } from './assist';
 import { pinkNoise } from './noise';
 import type { Source } from './storage';
 
@@ -28,7 +27,6 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private volume = 0.4;
-  private speakerAssist = false;
   private howls: Howl[] = [];
   private tones = new Set<Tone>();
   private bed: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
@@ -61,34 +59,17 @@ export class AudioEngine {
     if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.volume * MAX_MASTER, this.ctx.currentTime, 0.02);
   }
 
-  /** スピーカー補正（低音に倍音を足す）のオン・オフ。次に鳴らす音から反映 */
-  setSpeakerAssist(on: boolean): void {
-    this.speakerAssist = on;
-  }
-
-  /**
-   * サイン波（必要ならスピーカー補正の倍音つき）を作って dest につなぐ。
-   * vib を渡すと、各倍音にも同じ比率のピッチのゆらぎをかける。
-   */
+  /** サイン波を作って dest につなぐ。vib を渡すと、わずかなピッチのゆらぎをかける */
   private voice(ctx: AudioContext, freq: number, dest: AudioNode, vib?: OscillatorNode, vibRatio = 0.002): OscillatorNode[] {
-    const parts = [{ ratio: 1, gain: 1 }, ...(this.speakerAssist ? assistHarmonics(freq) : [])];
-    return parts.map(({ ratio, gain }) => {
-      const osc = ctx.createOscillator();
-      osc.frequency.value = freq * ratio;
-      if (vib) {
-        const depth = ctx.createGain();
-        depth.gain.value = freq * ratio * vibRatio;
-        vib.connect(depth).connect(osc.frequency);
-      }
-      if (gain === 1) {
-        osc.connect(dest);
-      } else {
-        const g = ctx.createGain();
-        g.gain.value = gain;
-        osc.connect(g).connect(dest);
-      }
-      return osc;
-    });
+    const osc = ctx.createOscillator();
+    osc.frequency.value = freq;
+    if (vib) {
+      const depth = ctx.createGain();
+      depth.gain.value = freq * vibRatio;
+      vib.connect(depth).connect(osc.frequency);
+    }
+    osc.connect(dest);
+    return [osc];
   }
 
   startHowl(freq: number): void {
@@ -115,7 +96,7 @@ export class AudioEngine {
       tremDepth.gain.value = 0.12;
       tremLfo.connect(tremDepth).connect(trem.gain);
 
-      // 基音 + わずかなピッチのゆらぎ（スピーカー補正がオンなら低音に倍音を足す）
+      // 基音 + わずかなピッチのゆらぎ
       const vib = ctx.createOscillator();
       vib.frequency.value = 5.3 + n * 0.8;
       const oscs = this.voice(ctx, freq, level, vib);

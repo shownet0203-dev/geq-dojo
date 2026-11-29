@@ -31,8 +31,20 @@ export function minDualGap(bands: BandCount): number {
   return bands === 31 ? 3 : 2;
 }
 
+/**
+ * 出題に使う周波数の範囲（練習モードでは全バンドを聴ける）。
+ * 50Hz 以下は「バタバタ」という振動音になって音程が分からず、16kHz 以上は再生環境で音が崩れるため除外する。
+ * フェーダーは実機どおり全バンド表示する。
+ */
+export const QUESTION_MIN_FREQ = 63;
+export const QUESTION_MAX_FREQ = 12500;
+
+export function isPlayable(f: number): boolean {
+  return f >= QUESTION_MIN_FREQ && f <= QUESTION_MAX_FREQ;
+}
+
 export function allowedIndices(centers: number[], range: Range): number[] {
-  const all = centers.map((_, i) => i);
+  const all = centers.map((_, i) => i).filter((i) => isPlayable(centers[i]));
   if (range === 'all') return all;
   return all.filter((i) => regionOf(centers[i]) === range);
 }
@@ -65,14 +77,13 @@ export function generateSession(centers: number[], o: QuestionOptions, rng: () =
   const maxOct = maxOffsetOctaves(o.bands);
   const freqOf = (i: number) => {
     if (!o.offset) return centers[i];
-    const f = centers[i] * Math.pow(2, (rng() * 2 - 1) * maxOct);
-    return Math.min(20000, Math.max(20, f));
+    return centers[i] * Math.pow(2, (rng() * 2 - 1) * maxOct);
   };
   return firsts.map((first) => {
     const indices = [first];
     if (o.dual) {
       let cands = pool.filter((i) => Math.abs(i - first) >= gap);
-      if (cands.length === 0) cands = centers.map((_, i) => i).filter((i) => Math.abs(i - first) >= gap);
+      if (cands.length === 0) cands = allowedIndices(centers, 'all').filter((i) => Math.abs(i - first) >= gap);
       indices.push(cands[Math.floor(rng() * cands.length)]);
       indices.sort((a, b) => a - b);
     }

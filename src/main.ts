@@ -45,7 +45,6 @@ const app: App = {
 };
 
 app.audio.setVolume(app.store.settings.volume);
-app.audio.setSpeakerAssist(app.store.settings.speakerAssist);
 app.applyTheme();
 app.go('top');
 

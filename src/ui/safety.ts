@@ -1,5 +1,4 @@
 import type { Screen } from '../app';
-import { speakerAssistToggle } from './common';
 import { h, icon, ICONS } from './dom';
 
 export const safetyScreen: Screen = (app, root) => {
@@ -70,7 +69,6 @@ export const safetyScreen: Screen = (app, root) => {
         h('div', { class: 'row-between muted small' }, h('span', null, '小'), h('span', null, '上限（リミッター）')),
         h('p', { class: 'muted small' }, 'テスト音が「はっきり聞こえるが、うるさくない」音量に合わせてください。'),
       ),
-      h('div', { class: 'toggle-list' }, speakerAssistToggle(app)),
       h('label', { class: 'check' }, skip, '次回から注意文を省略する（音量チェックは毎回表示）'),
       h(
         'div',

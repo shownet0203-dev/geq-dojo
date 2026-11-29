@@ -1,5 +1,6 @@
 import type { Screen } from '../app';
 import { bandsFor, freqLabel, REGION_LABEL, regionOf, type BandCount, type Region } from '../bands';
+import { isPlayable } from '../game';
 import { backHeader } from './common';
 import { h } from './dom';
 
@@ -14,7 +15,7 @@ export const statsScreen: Screen = (app, root, raw) => {
   const st = store.bandStats[String(bands)] ?? { n: [], hit: [] };
   const history = store.history.filter((r) => r.bands === bands);
   const bestScores = Object.entries(store.best)
-    .filter(([k]) => k.startsWith(`${bands}-`))
+    .filter(([k]) => k.startsWith(`${bands}-`) && !k.startsWith(`${bands}-0`)) // 無制限モードは平均点なので除く
     .map(([, v]) => v);
   const totalN = centers.reduce((a, _, i) => a + (st.n[i] ?? 0), 0);
   const totalHit = centers.reduce((a, _, i) => a + (st.hit[i] ?? 0), 0);
@@ -38,14 +39,14 @@ export const statsScreen: Screen = (app, root, raw) => {
   // ---------- ヒートマップ ----------
   const regions: Region[] = ['low', 'mid', 'high'];
   const heat = regions.map((reg) => {
-    const idx = centers.map((f, i) => ({ f, i })).filter((x) => regionOf(x.f) === reg);
+    const idx = centers.map((f, i) => ({ f, i })).filter((x) => isPlayable(x.f) && regionOf(x.f) === reg);
     return h(
       'div',
       { class: 'stack-s' },
       h('span', { class: 'tiny muted' }, REGION_LABEL[reg]),
       h(
         'div',
-        { class: 'heat-row', style: `--cols:${bands === 31 ? 11 : 6}` },
+        { class: 'heat-row', style: `--cols:${bands === 31 ? 11 : 5}` },
         ...idx.map(({ f, i }) => {
           const r = rate(i);
           const pct = r === null ? null : Math.round(r * 100);

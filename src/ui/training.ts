@@ -21,7 +21,10 @@ export const trainingScreen: Screen = (app, root) => {
   const s = { ...app.store.settings };
   const centers = bandsFor(s.bands);
   const q = qFor(s.bands);
-  const questions = generateSession(centers, { range: s.range, count: s.count, bands: s.bands, offset: s.offset, dual: s.dual });
+  const endless = s.count === 0;
+  // 無制限モードは 50 問ずつ出題を足していく
+  const makeQuestions = (count: number) => generateSession(centers, { range: s.range, count, bands: s.bands, offset: s.offset, dual: s.dual });
+  const questions = makeQuestions(endless ? 50 : s.count);
   const gains = centers.map(() => 0);
   const results: QuestionResult[] = [];
   const defaultMsg = s.dual ? '2か所でハウリング中。両方止めよう' : 'フェーダーを下げてハウリングを止めよう';
@@ -174,8 +177,9 @@ export const trainingScreen: Screen = (app, root) => {
 
   // ---------- 進行 ----------
   function updateHeader() {
-    qLabel.textContent = `Q${qi + 1} / ${questions.length}`;
+    qLabel.textContent = endless ? `Q${qi + 1}` : `Q${qi + 1} / ${questions.length}`;
     progressFill.style.width = `${(qi / questions.length) * 100}%`;
+    progressFill.parentElement!.hidden = endless;
     scoreEl.textContent = String(total);
   }
 
@@ -317,7 +321,7 @@ export const trainingScreen: Screen = (app, root) => {
 
   function showResult(r: QuestionResult) {
     const v = verdict(r);
-    const isLast = qi >= questions.length - 1;
+    const isLast = !endless && qi >= questions.length - 1;
     const corrects = r.targets.map((t) => t.correctIndex);
     const answers = r.targets.map((t) => t.answerIndex);
 
@@ -348,10 +352,10 @@ export const trainingScreen: Screen = (app, root) => {
           app.audio.stopTones();
           overlay.hidden = true;
           if (isLast) {
-            const data: SummaryData = { results, settings: s };
-            app.go('summary', data);
+            endSession();
           } else {
             qi++;
+            if (endless && qi >= questions.length) questions.push(...makeQuestions(50));
             startQuestion();
           }
         },
@@ -367,7 +371,7 @@ export const trainingScreen: Screen = (app, root) => {
         h(
           'div',
           { class: 'result-head' },
-          h('span', { class: 'mono tiny muted' }, `Q${qi + 1} / ${questions.length}`),
+          h('span', { class: 'mono tiny muted' }, endless ? `Q${qi + 1}` : `Q${qi + 1} / ${questions.length}`),
           h('span', { class: `verdict ${v.cls}` }, v.text),
           h('span', { class: 'muted small' }, v.sub),
         ),
@@ -379,10 +383,22 @@ export const trainingScreen: Screen = (app, root) => {
           ...rows.flatMap(([k, val]) => [h('dt', null, k), h('dd', { class: 'mono' }, val)]),
         ),
         nextBtn,
+        endless
+          ? h(
+              'button',
+              { type: 'button', class: 'btn secondary', onclick: () => { app.audio.stopTones(); endSession(); } },
+              `ここで終了して結果を見る（${results.length}問）`,
+            )
+          : null,
       ),
     );
     overlay.hidden = false;
     nextBtn.focus();
+  }
+
+  function endSession() {
+    const data: SummaryData = { results, settings: s };
+    app.go('summary', data);
   }
 
   function pause() {
@@ -413,7 +429,10 @@ export const trainingScreen: Screen = (app, root) => {
         { class: 'result-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': '一時停止' },
         h('div', { class: 'result-head' }, h('span', { class: 'verdict' }, '一時停止中'), h('span', { class: 'muted small' }, '音を止めました。再開するとハウリングがフェードインします。')),
         resumeBtn,
-        h('button', { type: 'button', class: 'btn secondary', onclick: () => app.go('top') }, 'トレーニングをやめてトップへ'),
+        results.length
+          ? h('button', { type: 'button', class: 'btn secondary', onclick: () => endSession() }, `ここで終了して結果を見る（${results.length}問）`)
+          : null,
+        h('button', { type: 'button', class: 'btn secondary', onclick: () => app.go('top') }, '記録せずにトップへ'),
       ),
     );
     overlay.hidden = false;

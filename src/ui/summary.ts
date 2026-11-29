@@ -20,14 +20,20 @@ export const summaryScreen: Screen = (app, root, raw) => {
   const near = results.filter((r) => r.score.distance === 1 || r.score.distance === 2).length;
   const miss = results.length - perfect - near;
 
+  // 無制限モードは問題数が毎回違うので、1問あたりの平均点で比べる（5問以上のときだけ記録）
+  const endless = s.count === 0;
+  const avg = results.length ? Math.round(total / results.length) : 0;
+  const finished = endless || results.length === s.count; // 途中で終了した固定問題数のセッションはベストにしない
   const key = bestKey(s);
   const prev = app.store.best[key];
-  const isBest = prev == null || total > prev;
-  if (isBest) app.store.best[key] = total;
+  const value = endless ? avg : total;
+  const eligible = endless ? results.length >= 5 : finished;
+  const isBest = eligible && (prev == null || value > prev);
+  if (isBest) app.store.best[key] = value;
   app.store.history.push({
     date: new Date().toISOString(),
     bands: s.bands,
-    count: s.count,
+    count: results.length,
     threshold: s.threshold,
     source: s.source,
     offset: s.offset,
@@ -62,7 +68,13 @@ export const summaryScreen: Screen = (app, root, raw) => {
         { class: 'summary-head' },
         h('span', { class: 'muted small' }, `セッション終了 · ${s.bands}バンド · ${SOURCE_LABEL[s.source]} · 判定 -${s.threshold}dB`),
         h('span', { class: 'mono total' }, String(total)),
-        h('span', { class: 'muted small' }, `/ ${max} 点　`, isBest && total > 0 ? h('b', { class: 'ok-text' }, 'ベスト更新！') : null),
+        h(
+          'span',
+          { class: 'muted small' },
+          endless ? `${results.length}問 · 平均 ${avg}点/問　` : `/ ${max} 点　`,
+          isBest && total > 0 ? h('b', { class: 'ok-text' }, endless ? 'ベスト平均更新！' : 'ベスト更新！') : null,
+        ),
+        endless && results.length < 5 ? h('span', { class: 'tiny muted' }, 'ベスト平均は5問以上で記録されます') : null,
       ),
       needBreak ? h('p', { class: 'panel break-note' }, '30分以上続けています。耳を休めるために少し休憩しましょう。') : null,
       h('div', { class: 'three-col' }, stat(perfect, 'ぴったり', 'ok-text'), stat(near, 'おしい', 'accent'), stat(miss, 'はずれ', 'miss-text')),
