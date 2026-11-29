@@ -89,10 +89,14 @@ export const trainingScreen: Screen = (app, root) => {
 
   // ---------- GEQ ----------
   const faders = centers.map((f, i) =>
-    createFader(freqLabel(f), (v) => {
-      gains[i] = v;
-      onGainChange();
-    }),
+    createFader(
+      freqLabel(f),
+      (v) => {
+        gains[i] = v;
+        onGainChange();
+      },
+      s.faderMode,
+    ),
   );
   const fadersWrap = h('div', { class: 'faders', style: `--n:${centers.length}` }, ...faders.map((f) => f.el));
 
@@ -115,6 +119,8 @@ export const trainingScreen: Screen = (app, root) => {
     h('button', { type: 'button', class: 'mini-arrow', 'aria-label': '高い帯域へ', onclick: () => scrollBy(1) }, icon(ICONS.right, 16)),
   );
   function renderMinimap() {
+    // フェーダーが画面に収まらないときはミニマップを出す
+    main.classList.toggle('is-overflow', fadersWrap.scrollWidth > fadersWrap.clientWidth + 2);
     const wrap = fadersWrap.getBoundingClientRect();
     faders.forEach((f, i) => {
       const r = f.el.getBoundingClientRect();
@@ -173,7 +179,17 @@ export const trainingScreen: Screen = (app, root) => {
   const overlay = h('div', { class: 'overlay', hidden: true });
   const rotateHint = h('p', { class: 'rotate-hint' }, 'スマホは横向きにすると操作しやすくなります');
 
-  root.append(h('main', { class: 'screen training' }, rotateHint, header, meter, minimap, panel, footer), overlay);
+  const main = h(
+    'main',
+    { class: `screen training size-${s.faderSize} mode-${s.faderMode}${s.faderSize === 'auto' ? '' : ' sized'}` },
+    rotateHint,
+    header,
+    meter,
+    minimap,
+    panel,
+    footer,
+  );
+  root.append(main, overlay);
 
   // ---------- 進行 ----------
   function updateHeader() {

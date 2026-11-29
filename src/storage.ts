@@ -21,6 +21,10 @@ export interface Settings {
   source: Source;
   range: Range;
   timeLimit: 0 | 15 | 30;
+  /** フェーダーの太さ。auto は画面幅に合わせる（PC は全バンドが収まる） */
+  faderSize: 'auto' | 's' | 'm' | 'l';
+  /** フェーダーの操作方法: スライド（ドラッグ）／ボタン（▲▼） */
+  faderMode: 'slide' | 'button';
   /** 上級: ハウリング周波数を中心からずらす */
   offset: boolean;
   /** 上級: 2 か所同時にハウリング */
@@ -66,6 +70,8 @@ export const DEFAULT_SETTINGS: Settings = {
   source: 'howl',
   range: 'all',
   timeLimit: 0,
+  faderSize: 'auto',
+  faderMode: 'slide',
   offset: false,
   dual: false,
   volume: 0.4,

@@ -91,6 +91,17 @@ export const settingsScreen: Screen = (app, root) => {
         { value: 20, label: '20問' },
         { value: 0, label: '無制限' },
       ]),
+      group('faderMode', 'フェーダーの操作', [
+        { value: 'slide', label: 'スライド' },
+        { value: 'button', label: 'ボタン（▲▼）' },
+      ]),
+      h('p', { class: 'muted small' }, s.faderMode === 'button' ? '▲▼ を押すと 1.5dB ずつ動きます（長押しで連続）。' : 'つまみをドラッグして動かします。溝をタップするとその位置へ移動します。'),
+      group('faderSize', 'フェーダーのサイズ', [
+        { value: 'auto', label: '自動' },
+        { value: 's', label: '小' },
+        { value: 'm', label: '中' },
+        { value: 'l', label: '大' },
+      ]),
       group('theme', 'テーマ', [
         { value: 'mixer', label: 'ミキサー風' },
         { value: 'flat', label: 'フラット' },
