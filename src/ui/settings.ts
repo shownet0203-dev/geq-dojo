@@ -46,6 +46,12 @@ export const settingsScreen: Screen = (app, root) => {
     );
   }
 
+  function toggle(key: 'offset' | 'dual', label: string, note: string): HTMLElement {
+    const input = h('input', { type: 'checkbox', checked: s[key] }) as HTMLInputElement;
+    input.addEventListener('change', () => update(key, input.checked));
+    return h('label', { class: 'toggle-row' }, h('span', { class: 'stack-s' }, h('span', null, label), h('span', { class: 'muted tiny' }, note)), input);
+  }
+
   root.append(
     h(
       'main',
@@ -88,7 +94,17 @@ export const settingsScreen: Screen = (app, root) => {
         { value: 'mixer', label: 'ミキサー風' },
         { value: 'flat', label: 'フラット' },
       ]),
-      h('p', { class: 'muted small' }, '上級オプション（周波数ずらし・2か所同時）は次のバージョンで追加予定です。'),
+      h(
+        'div',
+        { class: 'stack-s' },
+        h('span', { class: 'muted small' }, '上級オプション'),
+        h(
+          'div',
+          { class: 'toggle-list' },
+          toggle('offset', '周波数を中心からずらす', '実際の現場のように、ハウリングがバンドの中心周波数からずれて起こります'),
+          toggle('dual', '2か所同時にハウリング', '2つのハウリングを同時に止めます（得点は2か所の平均）'),
+        ),
+      ),
       h(
         'div',
         { class: 'row-between' },

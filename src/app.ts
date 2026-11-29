@@ -2,7 +2,7 @@ import type { AudioEngine } from './audio';
 import type { QuestionResult } from './game';
 import type { Settings, Store } from './storage';
 
-export type ScreenName = 'top' | 'safety' | 'settings' | 'training' | 'summary' | 'practice';
+export type ScreenName = 'top' | 'safety' | 'settings' | 'training' | 'summary' | 'practice' | 'stats';
 
 export interface PracticeData {
   bands?: import('./bands').BandCount;

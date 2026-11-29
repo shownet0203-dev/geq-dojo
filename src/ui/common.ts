@@ -9,6 +9,8 @@ export function settingChips(s: Settings): HTMLElement {
     `判定 -${s.threshold}dB`,
     s.range === 'all' ? '全域' : REGION_LABEL[s.range],
     s.timeLimit ? `${s.timeLimit}秒` : null,
+    s.offset ? 'ずらし' : null,
+    s.dual ? '2か所' : null,
     `${s.count}問`,
   ].filter(Boolean) as string[];
   return h('div', { class: 'chips' }, ...chips.map((c) => h('span', { class: 'chip' }, c)));

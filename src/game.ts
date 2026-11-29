@@ -1,8 +1,34 @@
-import { regionOf, type Range } from './bands';
+import { regionOf, type BandCount, type Range } from './bands';
 import type { Outcome, Score } from './scoring';
 
 export interface QuestionResult extends Outcome {
   score: Score;
+}
+
+/** 1 問分の出題: ハウリングを起こすバンドと、その実際の周波数 */
+export interface Question {
+  indices: number[];
+  freqs: number[];
+}
+
+export interface QuestionOptions {
+  range: Range;
+  count: number;
+  bands: BandCount;
+  /** ハウリング周波数を中心周波数からずらす */
+  offset?: boolean;
+  /** 2 か所同時にハウリングを起こす */
+  dual?: boolean;
+}
+
+/** ずらしの最大幅（オクターブ）。バンド間隔の半分未満なので、最寄りバンドは変わらない */
+export function maxOffsetOctaves(bands: BandCount): number {
+  return bands === 31 ? 1 / 8 : 1 / 4;
+}
+
+/** 2 か所同時のとき、2 つのハウリングを最低何バンド離すか */
+export function minDualGap(bands: BandCount): number {
+  return bands === 31 ? 3 : 2;
 }
 
 export function allowedIndices(centers: number[], range: Range): number[] {
@@ -29,6 +55,29 @@ export function generateQuestions(
     out.push(pick);
   }
   return out;
+}
+
+/** 上級オプション込みの出題を作る */
+export function generateSession(centers: number[], o: QuestionOptions, rng: () => number = Math.random): Question[] {
+  const firsts = generateQuestions(centers, o.range, o.count, rng);
+  const pool = allowedIndices(centers, o.range);
+  const gap = minDualGap(o.bands);
+  const maxOct = maxOffsetOctaves(o.bands);
+  const freqOf = (i: number) => {
+    if (!o.offset) return centers[i];
+    const f = centers[i] * Math.pow(2, (rng() * 2 - 1) * maxOct);
+    return Math.min(20000, Math.max(20, f));
+  };
+  return firsts.map((first) => {
+    const indices = [first];
+    if (o.dual) {
+      let cands = pool.filter((i) => Math.abs(i - first) >= gap);
+      if (cands.length === 0) cands = centers.map((_, i) => i).filter((i) => Math.abs(i - first) >= gap);
+      indices.push(cands[Math.floor(rng() * cands.length)]);
+      indices.sort((a, b) => a - b);
+    }
+    return { indices, freqs: indices.map(freqOf) };
+  });
 }
 
 /** バンド差をオクターブ表記にする: 31 バンドで -1 → "-1/3"、+3 → "+1" */

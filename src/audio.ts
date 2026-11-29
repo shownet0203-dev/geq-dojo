@@ -15,6 +15,7 @@ interface Howl {
   sources: OscillatorNode[];
   level: GainNode;
   rampEnd: number;
+  base: number;
 }
 
 interface Tone {
@@ -26,7 +27,7 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private volume = 0.4;
-  private howl: Howl | null = null;
+  private howls: Howl[] = [];
   private tones = new Set<Tone>();
   private bed: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private bedToken = 0;
@@ -59,76 +60,85 @@ export class AudioEngine {
   }
 
   startHowl(freq: number): void {
+    this.startHowls([freq]);
+  }
+
+  /** 複数のハウリングを同時に鳴らす（2 か所同時オプション）。合計の音量が増えすぎないよう 1/√n にする */
+  startHowls(freqs: number[]): void {
     this.stopHowl(0.05);
     const ctx = this.ensure();
     const now = ctx.currentTime;
+    const base = HOWL_BASE / Math.sqrt(freqs.length);
+    this.howls = freqs.map((freq, n) => {
+      const level = ctx.createGain();
+      level.gain.setValueAtTime(0, now);
+      level.gain.linearRampToValueAtTime(base, now + FADE_IN);
 
-    const level = ctx.createGain();
-    level.gain.setValueAtTime(0, now);
-    level.gain.linearRampToValueAtTime(HOWL_BASE, now + FADE_IN);
+      // 音量のゆらぎ（ハウリングごとに少し違う速さ）
+      const trem = ctx.createGain();
+      trem.gain.value = 1;
+      const tremLfo = ctx.createOscillator();
+      tremLfo.frequency.value = 0.9 + n * 0.37;
+      const tremDepth = ctx.createGain();
+      tremDepth.gain.value = 0.12;
+      tremLfo.connect(tremDepth).connect(trem.gain);
 
-    // 音量のゆらぎ
-    const trem = ctx.createGain();
-    trem.gain.value = 1;
-    const tremLfo = ctx.createOscillator();
-    tremLfo.frequency.value = 0.9;
-    const tremDepth = ctx.createGain();
-    tremDepth.gain.value = 0.12;
-    tremLfo.connect(tremDepth).connect(trem.gain);
+      // 基音 + わずかなピッチのゆらぎ
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const vib = ctx.createOscillator();
+      vib.frequency.value = 5.3 + n * 0.8;
+      const vibDepth = ctx.createGain();
+      vibDepth.gain.value = freq * 0.002;
+      vib.connect(vibDepth).connect(osc.frequency);
 
-    // 基音 + わずかなピッチのゆらぎ
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.value = freq;
-    const vib = ctx.createOscillator();
-    vib.frequency.value = 5.3;
-    const vibDepth = ctx.createGain();
-    vibDepth.gain.value = freq * 0.002;
-    vib.connect(vibDepth).connect(osc.frequency);
+      // 小さな 2 倍音（スピーカーの歪み感）
+      const osc2 = ctx.createOscillator();
+      osc2.frequency.value = freq * 2;
+      const vibDepth2 = ctx.createGain();
+      vibDepth2.gain.value = freq * 0.004;
+      vib.connect(vibDepth2).connect(osc2.frequency);
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.05;
 
-    // 小さな 2 倍音（スピーカーの歪み感）
-    const osc2 = ctx.createOscillator();
-    osc2.frequency.value = freq * 2;
-    const vibDepth2 = ctx.createGain();
-    vibDepth2.gain.value = freq * 0.004;
-    vib.connect(vibDepth2).connect(osc2.frequency);
-    const g2 = ctx.createGain();
-    g2.gain.value = 0.05;
+      osc.connect(level);
+      osc2.connect(g2).connect(level);
+      level.connect(trem).connect(this.master!);
 
-    osc.connect(level);
-    osc2.connect(g2).connect(level);
-    level.connect(trem).connect(this.master!);
-
-    const sources = [osc, osc2, vib, tremLfo];
-    sources.forEach((s) => s.start(now));
-    this.howl = { sources, level, rampEnd: now + FADE_IN };
+      const sources = [osc, osc2, vib, tremLfo];
+      sources.forEach((src) => src.start(now));
+      return { sources, level, rampEnd: now + FADE_IN, base };
+    });
   }
 
-  /** 1 = 通常、0 = 停止、>1 = ブーストで強まる */
-  setHowlLevel(x: number): void {
-    if (!this.howl || !this.ctx) return;
+  /** 1 = 通常、0 = 停止、>1 = ブーストで強まる。index は何番目のハウリングか */
+  setHowlLevel(x: number, index = 0): void {
+    const howl = this.howls[index];
+    if (!howl || !this.ctx) return;
     const now = this.ctx.currentTime;
-    const g = this.howl.level.gain;
-    const target = x * HOWL_BASE;
+    const g = howl.level.gain;
+    const target = x * howl.base;
     g.cancelScheduledValues(now);
-    if (now < this.howl.rampEnd) {
+    if (now < howl.rampEnd) {
       // フェードイン中は、目標値に向けてゆっくり上げ続ける
       g.setValueAtTime(g.value, now);
-      g.linearRampToValueAtTime(target, this.howl.rampEnd);
+      g.linearRampToValueAtTime(target, howl.rampEnd);
     } else {
       g.setTargetAtTime(target, now, 0.05);
     }
   }
 
   stopHowl(fade = 0.3): void {
-    if (!this.howl || !this.ctx) return;
+    if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    const { sources, level } = this.howl;
-    level.gain.cancelScheduledValues(now);
-    level.gain.setValueAtTime(level.gain.value, now);
-    level.gain.linearRampToValueAtTime(0, now + fade);
-    sources.forEach((s) => s.stop(now + fade + 0.05));
-    this.howl = null;
+    for (const { sources, level } of this.howls) {
+      level.gain.cancelScheduledValues(now);
+      level.gain.setValueAtTime(level.gain.value, now);
+      level.gain.linearRampToValueAtTime(0, now + fade);
+      sources.forEach((src) => src.stop(now + fade + 0.05));
+    }
+    this.howls = [];
   }
 
   /** 聴き比べ用の短い音 */

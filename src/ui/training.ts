@@ -1,27 +1,30 @@
 import type { Screen, SummaryData } from '../app';
 import { bandsFor, freqLabel, octaveStepThirds, qFor, REGION_LABEL, regionOf } from '../bands';
-import { eqResponseDb, howlLevel } from '../eq';
-import { formatOctaves, generateQuestions, type QuestionResult } from '../game';
-import { centsError, countOverCuts, pickAnswerBand, scoreQuestion, type EndKind } from '../scoring';
+import { effectiveThreshold, eqResponseDb, howlLevel } from '../eq';
+import { formatOctaves, generateSession, type QuestionResult } from '../game';
+import { assignAnswers, centsError, countOverCuts, scoreQuestion, targetDistance, type EndKind, type TargetOutcome } from '../scoring';
 import { settingChips } from './common';
 import { h, icon, ICONS } from './dom';
 import { createFader } from './fader';
 
 const LED_COUNT = 32;
-const DEFAULT_MSG = 'フェーダーを下げてハウリングを止めよう';
 
 const fmtTime = (sec: number) => {
   const s = Math.max(0, Math.ceil(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+/** ずらし出題のとき、実際の周波数を「1.72k」のように表示する */
+const exactLabel = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(2)}k` : `${Math.round(f)}`);
+
 export const trainingScreen: Screen = (app, root) => {
   const s = { ...app.store.settings };
   const centers = bandsFor(s.bands);
   const q = qFor(s.bands);
-  const questions = generateQuestions(centers, s.range, s.count);
+  const questions = generateSession(centers, { range: s.range, count: s.count, bands: s.bands, offset: s.offset, dual: s.dual });
   const gains = centers.map(() => 0);
   const results: QuestionResult[] = [];
+  const defaultMsg = s.dual ? '2か所でハウリング中。両方止めよう' : 'フェーダーを下げてハウリングを止めよう';
 
   let qi = 0;
   let state: 'playing' | 'paused' | 'result' = 'playing';
@@ -30,9 +33,10 @@ export const trainingScreen: Screen = (app, root) => {
   let acc = 0; // 一時停止までの経過秒
   let runStart = 0;
   let running = false;
+  let thresholds: number[] = []; // ハウリングごとの実効的な判定量
 
   const elapsed = () => acc + (running ? (performance.now() - runStart) / 1000 : 0);
-  const correctFreq = () => centers[questions[qi]];
+  const current = () => questions[qi];
 
   // ---------- ヘッダー ----------
   const qLabel = h('span', { class: 'mono muted' });
@@ -59,7 +63,7 @@ export const trainingScreen: Screen = (app, root) => {
 
   // ---------- ハウリングメーター ----------
   const leds = Array.from({ length: LED_COUNT }, () => h('div', { class: 'led' }));
-  const msgEl = h('span', { class: 'meter-msg' }, DEFAULT_MSG);
+  const msgEl = h('span', { class: 'meter-msg' }, defaultMsg);
   const meterDot = h('span', { class: 'howl-dot' });
   const meterLabel = h('span', { class: 'howl-label' }, 'HOWLING');
   const meter = h(
@@ -175,48 +179,63 @@ export const trainingScreen: Screen = (app, root) => {
     scoreEl.textContent = String(total);
   }
 
+  function startSound() {
+    app.audio.startHowls(current().freqs);
+    void app.audio.startBed(s.source).then((ok) => {
+      if (!ok && state === 'playing') msgEl.textContent = '背景音を読み込めませんでした（ハウリングのみで続行）';
+    });
+  }
+
   function startQuestion() {
     gains.fill(0);
     faders.forEach((f) => {
       f.setValue(0);
       f.setDisabled(false);
     });
+    const cq = current();
+    thresholds = cq.freqs.map((f, k) => effectiveThreshold(f, centers[cq.indices[k]], s.threshold, q));
     hintUsed = false;
     hintBtn.disabled = false;
     giveUpBtn.disabled = false;
     flatBtn.disabled = false;
-    msgEl.textContent = DEFAULT_MSG;
+    msgEl.textContent = defaultMsg;
     acc = 0;
     runStart = performance.now();
     running = true;
     state = 'playing';
     updateHeader();
-    app.audio.startHowl(correctFreq());
-    startBed();
+    startSound();
     onGainChange();
   }
 
-  function startBed() {
-    void app.audio.startBed(s.source).then((ok) => {
-      if (!ok && state === 'playing') msgEl.textContent = '背景音を読み込めませんでした（ハウリングのみで続行）';
+  /** ハウリングごとに、止まっているかどうかと強さを計算する */
+  function howlStates() {
+    const cq = current();
+    return cq.freqs.map((f, k) => {
+      const eqDb = eqResponseDb(f, centers, gains, q);
+      return { level: howlLevel(eqDb, thresholds[k]), stopped: eqDb <= -thresholds[k] + 0.01 };
     });
   }
 
   function onGainChange() {
     renderMinimap();
     if (state !== 'playing') return;
-    const eqDb = eqResponseDb(correctFreq(), centers, gains, q);
-    const level = howlLevel(eqDb, s.threshold);
-    app.audio.setHowlLevel(level);
-    renderMeter(level);
-    if (eqDb <= -s.threshold + 0.01) finish('solved');
+    const st = howlStates();
+    st.forEach((x, k) => app.audio.setHowlLevel(x.level, k));
+    renderMeter(Math.max(...st.map((x) => x.level)));
+    const remaining = st.filter((x) => !x.stopped).length;
+    if (remaining === 0) finish('solved');
+    else if (s.dual && !hintUsed) msgEl.textContent = remaining === 1 ? 'あと1か所！' : defaultMsg;
   }
 
   function onHint() {
     if (state !== 'playing' || hintUsed) return;
     hintUsed = true;
     hintBtn.disabled = true;
-    msgEl.textContent = `ヒント：${REGION_LABEL[regionOf(correctFreq())]}のどこかです`;
+    const st = howlStates();
+    const cq = current();
+    const k = st.findIndex((x) => !x.stopped);
+    msgEl.textContent = `ヒント：${s.dual ? '残りの1つは' : ''}${REGION_LABEL[regionOf(centers[cq.indices[Math.max(0, k)]])]}のどこかです`;
   }
 
   function stopClock() {
@@ -233,15 +252,10 @@ export const trainingScreen: Screen = (app, root) => {
     faders.forEach((f) => f.setDisabled(true));
     hintBtn.disabled = giveUpBtn.disabled = flatBtn.disabled = true;
 
-    const answerIndex = kind === 'gaveup' ? null : pickAnswerBand(gains);
-    const outcome = {
-      kind,
-      correctIndex: questions[qi],
-      answerIndex,
-      timeSec: acc,
-      hintUsed,
-      overCuts: countOverCuts(gains, answerIndex),
-    };
+    const cq = current();
+    const answers = kind === 'gaveup' ? cq.indices.map(() => null) : assignAnswers(gains, cq.indices);
+    const targets: TargetOutcome[] = cq.indices.map((c, k) => ({ correctIndex: c, answerIndex: answers[k], freq: cq.freqs[k] }));
+    const outcome = { kind, targets, timeSec: acc, hintUsed, overCuts: countOverCuts(gains, answers) };
     const score = scoreQuestion(outcome, s.timeLimit || 30);
     const result: QuestionResult = { ...outcome, score };
     results.push(result);
@@ -255,38 +269,75 @@ export const trainingScreen: Screen = (app, root) => {
     if (r.kind === 'gaveup') return { text: 'ギブアップ', sub: '正解を確認しましょう', cls: 'miss' };
     const d = r.score.distance;
     const tail = r.kind === 'timeout' ? '（時間切れ・得点半分）' : '';
-    if (d === null) return { text: r.kind === 'timeout' ? '時間切れ' : 'はずれ', sub: 'カットしたバンドがありません', cls: 'miss' };
+    const dists = r.targets.map(targetDistance);
+    if (dists.every((x) => x === null)) return { text: r.kind === 'timeout' ? '時間切れ' : 'はずれ', sub: 'カットしたバンドがありません', cls: 'miss' };
+    if (r.targets.length > 1) {
+      const hits = dists.filter((x) => x === 0).length;
+      if (hits === 2) return { text: 'ぴったり！', sub: `2か所とも正解です${tail}`, cls: 'perfect' };
+      return { text: hits === 1 ? 'あと1か所' : 'おしい', sub: `${hits}か所正解${tail}`, cls: d !== null && d <= 2 ? 'near' : 'miss' };
+    }
     if (d === 0) return { text: 'ぴったり！', sub: `正解のバンドです${tail}`, cls: 'perfect' };
     if (d === 1) return { text: 'おしい！', sub: `となりのバンドでした${tail}`, cls: 'near' };
     if (d === 2) return { text: 'あと少し', sub: `2つ隣のバンドでした${tail}`, cls: 'near' };
     return { text: 'はずれ', sub: `${d}バンド離れていました${tail}`, cls: 'miss' };
   }
 
+  function targetBlock(t: TargetOutcome, label: string | null): HTMLElement[] {
+    const cf = centers[t.correctIndex];
+    const af = t.answerIndex !== null ? centers[t.answerIndex] : null;
+    const exact = s.offset ? h('span', { class: 'tiny muted' }, `実際は ${exactLabel(t.freq)}Hz`) : null;
+    const rows: HTMLElement[] = [];
+    if (label) rows.push(h('span', { class: 'tiny muted target-label' }, label));
+    rows.push(
+      h(
+        'div',
+        { class: 'two-col' },
+        h(
+          'div',
+          { class: 'freq-box' },
+          h('span', { class: 'tiny muted' }, '正解'),
+          h('span', { class: 'mono freq ok' }, freqLabel(cf), h('small', null, 'Hz')),
+          exact,
+          h('button', { type: 'button', class: 'listen-btn ok', onclick: () => app.audio.playTone(t.freq) }, icon(ICONS.play, 12), '聴く'),
+        ),
+        h(
+          'div',
+          { class: 'freq-box' },
+          h('span', { class: 'tiny muted' }, 'あなたのカット'),
+          h('span', { class: 'mono freq' }, af !== null ? freqLabel(af) : '—', af !== null ? h('small', null, 'Hz') : null),
+          af !== null && t.answerIndex !== null
+            ? h('span', { class: 'tiny muted' }, `誤差 ${formatOctaves(t.answerIndex - t.correctIndex, octaveStepThirds(s.bands))} oct（${centsError(af, t.freq)} cent）`)
+            : null,
+          h('button', { type: 'button', class: 'listen-btn', disabled: af === null, onclick: () => af !== null && app.audio.playTone(af) }, icon(ICONS.play, 12), '聴く'),
+        ),
+      ),
+    );
+    return rows;
+  }
+
   function showResult(r: QuestionResult) {
     const v = verdict(r);
-    const cf = centers[r.correctIndex];
-    const af = r.answerIndex !== null ? centers[r.answerIndex] : null;
     const isLast = qi >= questions.length - 1;
+    const corrects = r.targets.map((t) => t.correctIndex);
+    const answers = r.targets.map((t) => t.answerIndex);
 
-    const from = Math.max(0, r.correctIndex - 4);
-    const to = Math.min(centers.length - 1, r.correctIndex + 4);
+    const from = Math.max(0, Math.min(...corrects) - 3);
+    const to = Math.min(centers.length - 1, Math.max(...corrects) + 3);
     const strip = [];
     for (let i = from; i <= to; i++) {
-      const cls = i === r.correctIndex ? 'strip-cell correct' : i === r.answerIndex ? 'strip-cell answer' : 'strip-cell';
+      const cls = corrects.includes(i) ? 'strip-cell correct' : answers.includes(i) ? 'strip-cell answer' : 'strip-cell';
       strip.push(h('div', { class: 'strip-item' }, h('div', { class: cls }), h('span', { class: 'mono tiny muted' }, freqLabel(centers[i]))));
     }
 
-    const rows: [string, string][] = [];
-    if (af !== null && r.answerIndex !== null) {
-      rows.push(['誤差', `${formatOctaves(r.answerIndex - r.correctIndex, octaveStepThirds(s.bands))} oct（${centsError(af, cf)} cent）`]);
-    }
-    rows.push(['所要時間', `${r.timeSec.toFixed(1)} 秒`]);
     const sc = r.score;
     const parts = [`${sc.base}`];
     if (sc.timeBonus) parts.push(`＋ 時間 ${sc.timeBonus}`);
     if (sc.hintPenalty) parts.push(`− ヒント ${sc.hintPenalty}`);
     if (sc.overCutPenalty) parts.push(`− 余計なカット ${sc.overCutPenalty}`);
-    rows.push(['得点', `${parts.join(' ')} ＝ ${sc.total}`]);
+    const rows: [string, string][] = [
+      ['所要時間', `${r.timeSec.toFixed(1)} 秒`],
+      ['得点', `${parts.join(' ')} ＝ ${sc.total}`],
+    ];
 
     const nextBtn = h(
       'button',
@@ -308,6 +359,7 @@ export const trainingScreen: Screen = (app, root) => {
       isLast ? '結果を見る' : '次の問題へ',
     );
 
+    const multi = r.targets.length > 1;
     overlay.replaceChildren(
       h(
         'div',
@@ -319,28 +371,12 @@ export const trainingScreen: Screen = (app, root) => {
           h('span', { class: `verdict ${v.cls}` }, v.text),
           h('span', { class: 'muted small' }, v.sub),
         ),
-        h(
-          'div',
-          { class: 'two-col' },
-          h('div', { class: 'freq-box' }, h('span', { class: 'tiny muted' }, '正解'), h('span', { class: 'mono freq ok' }, freqLabel(cf), h('small', null, 'Hz'))),
-          h(
-            'div',
-            { class: 'freq-box' },
-            h('span', { class: 'tiny muted' }, 'あなたのカット'),
-            h('span', { class: 'mono freq' }, af !== null ? freqLabel(af) : '—', af !== null ? h('small', null, 'Hz') : null),
-          ),
-        ),
+        ...r.targets.flatMap((t, k) => targetBlock(t, multi ? `ハウリング ${k + 1}` : null)),
         h('div', { class: 'strip', 'aria-hidden': 'true' }, ...strip),
         h(
           'dl',
           { class: 'result-dl' },
           ...rows.flatMap(([k, val]) => [h('dt', null, k), h('dd', { class: 'mono' }, val)]),
-        ),
-        h(
-          'div',
-          { class: 'two-col' },
-          h('button', { type: 'button', class: 'btn outline ok', onclick: () => app.audio.playTone(cf) }, '正解の音を聴く'),
-          h('button', { type: 'button', class: 'btn outline', disabled: af === null, onclick: () => af !== null && app.audio.playTone(af) }, '選んだ帯域を聴く'),
         ),
         nextBtn,
       ),
@@ -365,8 +401,7 @@ export const trainingScreen: Screen = (app, root) => {
           state = 'playing';
           runStart = performance.now();
           running = true;
-          app.audio.startHowl(correctFreq());
-          startBed();
+          startSound();
           onGainChange();
         },
       },

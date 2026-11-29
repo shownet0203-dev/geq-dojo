@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BANDS_15, BANDS_31, freqLabel, qFor, regionOf } from './bands';
-import { eqResponseDb, howlLevel, peakingDb } from './eq';
-import { allowedIndices, formatOctaves, generateQuestions } from './game';
-import { centsError, countOverCuts, pickAnswerBand, scoreQuestion, type Outcome } from './scoring';
+import { effectiveThreshold, eqResponseDb, howlLevel, peakingDb } from './eq';
+import { allowedIndices, formatOctaves, generateQuestions, generateSession, maxOffsetOctaves } from './game';
+import { assignAnswers, centsError, countOverCuts, pickAnswerBand, scoreQuestion, type Outcome } from './scoring';
 
 describe('bands', () => {
   it('has ISO band counts', () => {
@@ -54,39 +54,100 @@ describe('eq', () => {
 });
 
 describe('scoring', () => {
-  const base: Outcome = { kind: 'solved', correctIndex: 19, answerIndex: 19, timeSec: 0, hintUsed: false, overCuts: 0 };
+  const one = (answerIndex: number | null, extra: Partial<Outcome> = {}): Outcome => ({
+    kind: 'solved',
+    targets: [{ correctIndex: 19, answerIndex, freq: 1600 }],
+    timeSec: 30,
+    hintUsed: false,
+    overCuts: 0,
+    ...extra,
+  });
   it('awards by band distance', () => {
-    expect(scoreQuestion({ ...base, timeSec: 30 }).base).toBe(100);
-    expect(scoreQuestion({ ...base, answerIndex: 18, timeSec: 30 }).base).toBe(50);
-    expect(scoreQuestion({ ...base, answerIndex: 21, timeSec: 30 }).base).toBe(20);
-    expect(scoreQuestion({ ...base, answerIndex: 10, timeSec: 30 }).total).toBe(0);
+    expect(scoreQuestion(one(19)).base).toBe(100);
+    expect(scoreQuestion(one(18)).base).toBe(50);
+    expect(scoreQuestion(one(21)).base).toBe(20);
+    expect(scoreQuestion(one(10)).total).toBe(0);
   });
   it('adds time bonus only when solved', () => {
-    expect(scoreQuestion({ ...base, timeSec: 0 }).total).toBe(120);
-    expect(scoreQuestion({ ...base, timeSec: 15 }).timeBonus).toBe(10);
-    expect(scoreQuestion({ ...base, kind: 'timeout' }).timeBonus).toBe(0);
+    expect(scoreQuestion(one(19, { timeSec: 0 })).total).toBe(120);
+    expect(scoreQuestion(one(19, { timeSec: 15 })).timeBonus).toBe(10);
+    expect(scoreQuestion(one(19, { kind: 'timeout', timeSec: 0 })).timeBonus).toBe(0);
   });
   it('halves points on timeout', () => {
-    expect(scoreQuestion({ ...base, kind: 'timeout' }).base).toBe(50);
+    expect(scoreQuestion(one(19, { kind: 'timeout' })).base).toBe(50);
   });
   it('applies penalties without going negative', () => {
-    const s = scoreQuestion({ ...base, timeSec: 30, hintUsed: true, overCuts: 2 });
-    expect(s.total).toBe(100 - 20 - 10);
-    expect(scoreQuestion({ ...base, answerIndex: 10, hintUsed: true }).total).toBe(0);
+    expect(scoreQuestion(one(19, { hintUsed: true, overCuts: 2 })).total).toBe(100 - 20 - 10);
+    expect(scoreQuestion(one(10, { hintUsed: true })).total).toBe(0);
   });
-  it('gives zero for give up', () => {
-    expect(scoreQuestion({ ...base, kind: 'gaveup' }).total).toBe(0);
+  it('gives zero for give up or no answer', () => {
+    expect(scoreQuestion(one(19, { kind: 'gaveup' })).total).toBe(0);
+    expect(scoreQuestion(one(null)).distance).toBeNull();
+  });
+  it('averages two simultaneous howls', () => {
+    const o: Outcome = {
+      kind: 'solved',
+      targets: [
+        { correctIndex: 10, answerIndex: 10, freq: 200 },
+        { correctIndex: 20, answerIndex: 21, freq: 2000 },
+      ],
+      timeSec: 30,
+      hintUsed: false,
+      overCuts: 0,
+    };
+    const sc = scoreQuestion(o);
+    expect(sc.base).toBe(75);
+    expect(sc.distance).toBe(1);
   });
   it('picks the most cut band', () => {
     expect(pickAnswerBand([0, -2, -6, -3])).toBe(2);
     expect(pickAnswerBand([0, -0.5, 3])).toBeNull();
   });
+  it('matches answers to the nearest howls', () => {
+    const g = Array(31).fill(0);
+    g[21] = -6; // 2k 付近
+    g[9] = -8; // 160 付近
+    expect(assignAnswers(g, [10, 20])).toEqual([9, 21]);
+    expect(assignAnswers(g.map((v, i) => (i === 9 ? 0 : v)), [10, 20])).toEqual([null, 21]);
+  });
   it('counts unnecessary cuts', () => {
-    expect(countOverCuts([0, -3, -6, -4, -1], 2)).toBe(2);
+    expect(countOverCuts([0, -3, -6, -4, -1], [2])).toBe(2);
+    expect(countOverCuts([0, -3, -6, -4, -1], [2, 3])).toBe(1);
   });
   it('computes cents', () => {
     expect(centsError(2000, 1000)).toBe(1200);
     expect(centsError(1250, 1600)).toBe(-427);
+  });
+});
+
+describe('advanced options', () => {
+  const q = qFor(31);
+  let seed = 7;
+  const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  it('keeps offset howls nearest to their own band', () => {
+    const qs = generateSession(BANDS_31, { range: 'all', count: 200, bands: 31, offset: true }, rng);
+    for (const qq of qs) {
+      const f = qq.freqs[0];
+      const nearest = BANDS_31.reduce((best, c, i) => (Math.abs(Math.log2(c / f)) < Math.abs(Math.log2(BANDS_31[best] / f)) ? i : best), 0);
+      expect(nearest).toBe(qq.indices[0]);
+      expect(Math.abs(Math.log2(f / BANDS_31[qq.indices[0]]))).toBeLessThanOrEqual(maxOffsetOctaves(31) + 1e-9);
+    }
+  });
+  it('separates the two howls in dual mode', () => {
+    const qs = generateSession(BANDS_31, { range: 'mid', count: 100, bands: 31, dual: true }, rng);
+    for (const qq of qs) {
+      expect(qq.indices).toHaveLength(2);
+      expect(qq.indices[1] - qq.indices[0]).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it('stops an offset howl when the correct band is cut by the threshold', () => {
+    const f = 1600 * Math.pow(2, 1 / 8);
+    const thr = effectiveThreshold(f, 1600, 6, q);
+    expect(thr).toBeGreaterThan(2);
+    expect(thr).toBeLessThan(6);
+    const g = BANDS_31.map(() => 0);
+    g[19] = -6;
+    expect(eqResponseDb(f, BANDS_31, g, q)).toBeLessThanOrEqual(-thr + 1e-6);
   });
 });
 

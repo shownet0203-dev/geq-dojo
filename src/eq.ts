@@ -40,3 +40,11 @@ export function eqResponseDb(f: number, centers: number[], gains: number[], q: n
 export function howlLevel(eqDb: number, thresholdDb: number): number {
   return Math.min(1.3, Math.max(0, 1 + eqDb / thresholdDb));
 }
+
+/**
+ * 正解バンドをちょうど判定カット量だけ下げたとき、ハウリング周波数 f で下がる量 (dB, 正の値)。
+ * 周波数をずらした出題でも、正解バンドを判定量カットすれば止まるようにするための実効的な閾値。
+ */
+export function effectiveThreshold(f: number, center: number, thresholdDb: number, q: number): number {
+  return -peakingDb(f, center, -thresholdDb, q);
+}

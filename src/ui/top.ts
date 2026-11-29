@@ -7,7 +7,7 @@ const DECOR = [30, 34, 38, 40, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 6
 
 export const topScreen: Screen = (app, root) => {
   const s = app.store.settings;
-  const best = app.store.best[bestKey(s.bands, s.count, s.source)];
+  const best = app.store.best[bestKey(s)];
 
   root.append(
     h(
@@ -35,13 +35,13 @@ export const topScreen: Screen = (app, root) => {
         'div',
         { class: 'menu-grid' },
         h('button', { type: 'button', class: 'menu-card', onclick: () => app.go('practice') }, icon(ICONS.wave, 22), '練習モード'),
-        h('button', { type: 'button', class: 'menu-card', disabled: true }, icon(ICONS.chart, 22), '成績', h('small', null, '準備中')),
+        h('button', { type: 'button', class: 'menu-card', onclick: () => app.go('stats') }, icon(ICONS.chart, 22), '成績'),
         h('button', { type: 'button', class: 'menu-card', onclick: () => app.go('settings') }, icon(ICONS.gear, 22), '設定'),
       ),
       h(
         'div',
         { class: 'panel row-between' },
-        h('span', { class: 'muted' }, `ベスト（${s.bands}バンド・${SOURCE_LABEL[s.source]}・${s.count}問）`),
+        h('span', { class: 'muted' }, `ベスト（${s.bands}バンド・${SOURCE_LABEL[s.source]}${s.offset ? '・ずらし' : ''}${s.dual ? '・2か所' : ''}・${s.count}問）`),
         h('span', { class: 'mono big-num' }, best != null ? String(best) : '—'),
       ),
       h(

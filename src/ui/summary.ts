@@ -1,7 +1,7 @@
 import type { Screen, SummaryData } from '../app';
 import { bandsFor, freqLabel } from '../bands';
 import { MAX_PER_QUESTION } from '../scoring';
-import { bestKey, SOURCE_LABEL } from '../storage';
+import { bestKey, recordBandStats, SOURCE_LABEL } from '../storage';
 import { h } from './dom';
 
 const BREAK_AFTER_MS = 30 * 60 * 1000;
@@ -20,7 +20,7 @@ export const summaryScreen: Screen = (app, root, raw) => {
   const near = results.filter((r) => r.score.distance === 1 || r.score.distance === 2).length;
   const miss = results.length - perfect - near;
 
-  const key = bestKey(s.bands, s.count, s.source);
+  const key = bestKey(s);
   const prev = app.store.best[key];
   const isBest = prev == null || total > prev;
   if (isBest) app.store.best[key] = total;
@@ -30,19 +30,25 @@ export const summaryScreen: Screen = (app, root, raw) => {
     count: s.count,
     threshold: s.threshold,
     source: s.source,
+    offset: s.offset,
+    dual: s.dual,
     score: total,
     max,
     perfect,
     near,
     miss,
   });
+  for (const r of results) recordBandStats(app.store, s.bands, r.targets);
   app.save();
 
   const needBreak = app.playStartedAt !== null && Date.now() - app.playStartedAt > BREAK_AFTER_MS;
   if (needBreak) app.playStartedAt = null;
 
   /** はずれ・おしいだった正解帯域（練習モードで強調する） */
-  const weakBands = () => ({ bands: s.bands, highlight: results.filter((r) => r.score.distance !== 0).map((r) => r.correctIndex) });
+  const weakBands = () => ({
+    bands: s.bands,
+    highlight: results.flatMap((r) => r.targets.filter((t) => t.answerIndex !== t.correctIndex).map((t) => t.correctIndex)),
+  });
 
   const stat = (n: number, label: string, cls: string) =>
     h('div', { class: 'panel stat-box' }, h('div', { class: `mono stat-big ${cls}` }, String(n)), h('div', { class: 'tiny muted' }, label));
@@ -70,8 +76,14 @@ export const summaryScreen: Screen = (app, root, raw) => {
             'div',
             { class: 'tr mono' },
             h('span', { class: 'muted' }, String(i + 1)),
-            h('span', null, freqLabel(centers[r.correctIndex])),
-            h('span', { class: cls }, r.answerIndex !== null ? freqLabel(centers[r.answerIndex]) : r.kind === 'gaveup' ? 'ギブ' : '—'),
+            h('span', null, r.targets.map((t) => freqLabel(centers[t.correctIndex])).join(' / ')),
+            h(
+              'span',
+              { class: cls },
+              r.kind === 'gaveup'
+                ? 'ギブ'
+                : r.targets.map((t) => (t.answerIndex !== null ? freqLabel(centers[t.answerIndex]) : '—')).join(' / '),
+            ),
             h('span', { class: 'right' }, String(r.score.total)),
           );
         }),
