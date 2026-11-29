@@ -1,6 +1,6 @@
 import type { Screen } from '../app';
 import { bestKey, SOURCE_LABEL } from '../storage';
-import { settingChips } from './common';
+import { enterToClick, settingChips } from './common';
 import { h, icon, ICONS } from './dom';
 
 const DECOR = [30, 34, 38, 40, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 62, 58, 54, 90, 52, 56, 58, 60, 58, 54, 50, 46, 42, 38, 34];
@@ -8,6 +8,13 @@ const DECOR = [30, 34, 38, 40, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 6
 export const topScreen: Screen = (app, root) => {
   const s = app.store.settings;
   const best = app.store.best[bestKey(s)];
+
+  const startBtn = h(
+    'button',
+    { type: 'button', class: 'btn primary big', onclick: () => app.go('safety') },
+    'トレーニング開始',
+    h('span', { class: 'kbd-only kbd-key' }, 'Enter'),
+  ) as HTMLButtonElement;
 
   root.append(
     h(
@@ -28,7 +35,7 @@ export const topScreen: Screen = (app, root) => {
       h(
         'div',
         { class: 'stack' },
-        h('button', { type: 'button', class: 'btn primary big', onclick: () => app.go('safety') }, 'トレーニング開始'),
+        startBtn,
         settingChips(s),
       ),
       h(
@@ -52,4 +59,5 @@ export const topScreen: Screen = (app, root) => {
       ),
     ),
   );
+  return enterToClick(startBtn);
 };

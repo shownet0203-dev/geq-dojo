@@ -26,3 +26,19 @@ export function backHeader(title: string, onBack: () => void): HTMLElement {
   );
 }
 
+
+/**
+ * Enter キーで主ボタンを押せるようにする（PC 向け）。
+ * ボタンや入力欄にフォーカスがあるときは、そちらの標準動作を優先する。後片付け関数を返す。
+ */
+export function enterToClick(button: HTMLButtonElement): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (document.activeElement as HTMLElement | null)?.tagName;
+    if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'A' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    e.preventDefault();
+    button.click();
+  };
+  document.addEventListener('keydown', onKey);
+  return () => document.removeEventListener('keydown', onKey);
+}

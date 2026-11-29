@@ -39,7 +39,10 @@ export const trainingScreen: Screen = (app, root) => {
     : s.dual
       ? '2か所でハウリング中。両方止めよう'
       : 'フェーダーを下げてハウリングを止めよう';
-  let selected: number[] = []; // タップ回答で選んだバンド
+  // タップ回答: 正解するまで続ける。taps は押した順の全記録、found は当てたバンド、wrong は外したバンド
+  let taps: number[] = [];
+  let found: number[] = [];
+  let wrong: number[] = [];
 
   let qi = 0;
   let state: 'playing' | 'paused' | 'result' = 'playing';
@@ -144,16 +147,12 @@ export const trainingScreen: Screen = (app, root) => {
   }
   fadersWrap.addEventListener('scroll', renderMinimap, { passive: true });
 
-  // ←→ でバンド間を移動
-  fadersWrap.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    const idx = faders.findIndex((f) => f.track === document.activeElement);
-    if (idx < 0) return;
-    e.preventDefault();
-    const next = faders[Math.min(faders.length - 1, Math.max(0, idx + (e.key === 'ArrowRight' ? 1 : -1)))];
-    next.track.focus();
-    next.el.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-  });
+  // キーボードで選んでいるバンド（最初は真ん中）
+  let cursor = Math.floor(faders.length / 2);
+  function focusCursor() {
+    faders[cursor].track.focus({ preventScroll: true });
+    faders[cursor].el.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }
 
   const panel = h(
     'div',
@@ -163,25 +162,43 @@ export const trainingScreen: Screen = (app, root) => {
   );
 
   // ---------- タップ回答 ----------
-  // フェーダーと同じ画面で、バンドをタップすると回答。選んだバンドは判定量だけ下がった表示にする
+  // フェーダーと同じ画面で、バンドをタップすると回答。正解するまで次の問題に進まない。
+  // 当てたバンドは判定量だけ下がった表示（緑）、外したバンドは赤くする
   function renderKeys(correct: number[] = []) {
     faders.forEach((f, i) => {
-      const on = selected.includes(i);
-      f.setValue(on ? -s.threshold : 0);
-      f.el.classList.toggle('selected', on);
-      f.el.classList.toggle('correct', correct.includes(i));
-      f.track.setAttribute('aria-pressed', String(on));
+      const hit = found.includes(i);
+      f.setValue(hit ? -s.threshold : 0);
+      f.el.classList.toggle('correct', hit || correct.includes(i));
+      f.el.classList.toggle('wrong', wrong.includes(i));
+      f.track.setAttribute('aria-pressed', String(hit));
       f.setDisabled(state !== 'playing');
     });
     renderMinimap();
   }
   function onTap(i: number) {
-    if (state !== 'playing') return;
-    selected = selected.includes(i) ? selected.filter((x) => x !== i) : [...selected, i];
+    if (state !== 'playing' || found.includes(i) || wrong.includes(i)) return;
+    taps.push(i);
+    const targets = current().indices;
+    if (targets.includes(i)) {
+      found.push(i);
+      // 当たったハウリングだけ止める
+      app.audio.setHowlLevel(0, targets.indexOf(i));
+    } else {
+      wrong.push(i);
+    }
     renderKeys();
-    const need = current().indices.length;
-    if (selected.length >= need) finish('solved');
-    else if (need > 1) msgEl.textContent = selected.length ? 'あと1つ選んでください' : defaultMsg;
+    if (found.length >= targets.length) {
+      finish('solved');
+      return;
+    }
+    const left = targets.length - found.length;
+    const missText = wrong.length ? `はずれ ${wrong.length}回。` : '';
+    msgEl.textContent = targets.length > 1 && found.length ? `${missText}あと${left}か所！` : wrong.length ? `${missText}もう一度！` : defaultMsg;
+    if (wrong.includes(i)) {
+      faders[i].el.classList.remove('shake');
+      void faders[i].el.offsetWidth;
+      faders[i].el.classList.add('shake');
+    }
   }
 
   // ---------- フッター ----------
@@ -207,7 +224,13 @@ export const trainingScreen: Screen = (app, root) => {
     hintBtn,
     giveUpBtn,
     tap ? null : flatBtn,
-    h('span', { class: 'kbd-help muted small' }, '↑↓ フェーダー　←→ バンド移動　ダブルクリックで 0dB　Esc 一時停止'),
+    h(
+      'span',
+      { class: 'kbd-help kbd-only muted small' },
+      tap
+        ? '←→ バンド選択　Enter 回答　H ヒント　G ギブアップ　Esc 一時停止'
+        : '←→ バンド選択　↑↓ 上げ下げ（Shift で 3dB）　0 リセット　Space フラット　H ヒント　G ギブアップ　Esc 一時停止',
+    ),
   );
 
   const overlay = h('div', { class: 'overlay', hidden: true });
@@ -241,7 +264,9 @@ export const trainingScreen: Screen = (app, root) => {
   }
 
   function startQuestion() {
-    selected = [];
+    taps = [];
+    found = [];
+    wrong = [];
     gains.fill(0);
     faders.forEach((f) => {
       f.setValue(0);
@@ -311,10 +336,12 @@ export const trainingScreen: Screen = (app, root) => {
 
     const cq = current();
     // タップ回答では、選んだバンドを大きくカットしたものとみなして同じ方法で割り当てる
-    const answerGains = tap ? centers.map((_, i) => (selected.includes(i) ? -12 : 0)) : gains;
+    // （タップ回答では、最初に押したバンド＝最初の答えで誤差を評価する）
+    const firstTaps = taps.slice(0, cq.indices.length);
+    const answerGains = tap ? centers.map((_, i) => (firstTaps.includes(i) ? -12 : 0)) : gains;
     const answers = kind === 'gaveup' ? cq.indices.map(() => null) : assignAnswers(answerGains, cq.indices);
     const targets: TargetOutcome[] = cq.indices.map((c, k) => ({ correctIndex: c, answerIndex: answers[k], freq: cq.freqs[k] }));
-    const outcome = { kind, targets, timeSec: acc, hintUsed, overCuts: countOverCuts(answerGains, answers) };
+    const outcome = { kind, targets, timeSec: acc, hintUsed, overCuts: countOverCuts(answerGains, answers), misses: tap ? wrong.length : 0 };
     const score = scoreQuestion(outcome, s.timeLimit || 30);
     const result: QuestionResult = { ...outcome, score };
     results.push({
@@ -328,7 +355,13 @@ export const trainingScreen: Screen = (app, root) => {
     total += score.total;
     updateHeader();
     msgEl.textContent = kind === 'solved' ? 'ハウリングが止まりました！' : kind === 'timeout' ? '時間切れ' : 'ギブアップ';
-    window.setTimeout(() => showResult(result), kind === 'solved' ? 700 : 250);
+    if (tap && kind === 'solved') {
+      // タップ回答は正解したらそのまま次の問題へ（結果はメーターの横に短く表示）
+      msgEl.textContent = `正解！ ${freqLabel(centers[cq.indices[0]])}${cq.indices.length > 1 ? ` / ${freqLabel(centers[cq.indices[1]])}` : ''}Hz　+${score.total}点`;
+      window.setTimeout(() => state === 'result' && goNext(), 1000);
+    } else {
+      window.setTimeout(() => showResult(result), kind === 'solved' ? 700 : 250);
+    }
   }
 
   function verdict(r: QuestionResult): { text: string; sub: string; cls: string } {
@@ -400,6 +433,7 @@ export const trainingScreen: Screen = (app, root) => {
     if (sc.timeBonus) parts.push(`＋ 時間 ${sc.timeBonus}`);
     if (sc.hintPenalty) parts.push(`− ヒント ${sc.hintPenalty}`);
     if (sc.overCutPenalty) parts.push(`− 余計なカット ${sc.overCutPenalty}`);
+    if (sc.missPenalty) parts.push(`− はずれ ${r.misses}回 ${sc.missPenalty}`);
     const rows: [string, string][] = [
       ['所要時間', `${r.timeSec.toFixed(1)} 秒`],
       ['得点', `${parts.join(' ')} ＝ ${sc.total}`],
@@ -410,17 +444,7 @@ export const trainingScreen: Screen = (app, root) => {
       {
         type: 'button',
         class: 'btn primary big',
-        onclick: () => {
-          app.audio.stopTones();
-          overlay.hidden = true;
-          if (isLast) {
-            endSession();
-          } else {
-            qi++;
-            if (endless && qi >= questions.length) questions.push(...makeQuestions(50));
-            startQuestion();
-          }
-        },
+        onclick: () => goNext(),
       },
       isLast ? '結果を見る' : '次の問題へ',
     );
@@ -444,6 +468,7 @@ export const trainingScreen: Screen = (app, root) => {
           { class: 'result-dl' },
           ...rows.flatMap(([k, val]) => [h('dt', null, k), h('dd', { class: 'mono' }, val)]),
         ),
+        h('p', { class: 'kbd-only tiny muted center' }, 'Enter 次へ　1 正解の音　2 選んだ帯域の音'),
         nextBtn,
         endless
           ? h(
@@ -456,6 +481,21 @@ export const trainingScreen: Screen = (app, root) => {
     );
     overlay.hidden = false;
     nextBtn.focus();
+    overlayNext = nextBtn;
+    const t0 = r.targets[0];
+    listenKeys = [() => app.audio.playTone(t0.freq), () => t0.answerIndex !== null && app.audio.playTone(centers[t0.answerIndex])];
+  }
+
+  function goNext() {
+    app.audio.stopTones();
+    overlay.hidden = true;
+    if (!endless && qi >= questions.length - 1) {
+      endSession();
+    } else {
+      qi++;
+      if (endless && qi >= questions.length) questions.push(...makeQuestions(50));
+      startQuestion();
+    }
   }
 
   function endSession() {
@@ -499,6 +539,7 @@ export const trainingScreen: Screen = (app, root) => {
     );
     overlay.hidden = false;
     resumeBtn.focus();
+    pauseResume = resumeBtn;
   }
 
   function onStop() {
@@ -506,8 +547,58 @@ export const trainingScreen: Screen = (app, root) => {
     else app.audio.stopAll();
   }
 
+  // ---------- キーボード操作（PC） ----------
+  let overlayNext: HTMLButtonElement | null = null;
+  let pauseResume: HTMLButtonElement | null = null;
+  let listenKeys: (() => void)[] = [];
+
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') onStop();
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const active = document.activeElement as HTMLElement | null;
+
+    if (k === 'Escape') {
+      e.preventDefault();
+      if (state === 'paused') pauseResume?.click();
+      else onStop();
+      return;
+    }
+    if (state === 'result') {
+      const onButton = active?.tagName === 'BUTTON' && overlay.contains(active);
+      if ((k === 'Enter' || k === ' ') && !onButton) {
+        e.preventDefault();
+        overlayNext?.click();
+      } else if (k === 'n') overlayNext?.click();
+      else if (k === '1') listenKeys[0]?.();
+      else if (k === '2') listenKeys[1]?.();
+      return;
+    }
+    if (state !== 'playing') return;
+
+    const onTrack = faders.findIndex((f) => f.track === active);
+    if (onTrack >= 0) cursor = onTrack;
+
+    if (k === 'ArrowLeft' || k === 'ArrowRight') {
+      e.preventDefault();
+      cursor = Math.min(faders.length - 1, Math.max(0, cursor + (k === 'ArrowRight' ? 1 : -1)));
+      focusCursor();
+      return;
+    }
+    const faderKeys = tap ? ['Enter', ' '] : ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', '0'];
+    if (faderKeys.includes(k)) {
+      // フェーダーにフォーカスがあるときはフェーダー自身が処理する。ボタン上の Enter / Space もそのまま
+      if (onTrack >= 0 || active?.tagName === 'BUTTON') return;
+      e.preventDefault();
+      focusCursor();
+      faders[cursor].track.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, shiftKey: e.shiftKey }));
+      return;
+    }
+    if (k === 'h') onHint();
+    else if (k === 'g') finish('gaveup');
+    else if (k === ' ' && !tap && active?.tagName !== 'BUTTON') {
+      e.preventDefault();
+      flatBtn.click();
+    }
   };
   const onVisibility = () => {
     if (document.hidden) onStop();

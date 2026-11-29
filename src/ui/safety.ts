@@ -1,4 +1,5 @@
 import type { Screen } from '../app';
+import { enterToClick } from './common';
 import { h, icon, ICONS } from './dom';
 
 export const safetyScreen: Screen = (app, root) => {
@@ -55,6 +56,22 @@ export const safetyScreen: Screen = (app, root) => {
         ),
       );
 
+  const startBtn = h(
+    'button',
+    {
+      type: 'button',
+      class: 'btn primary grow2',
+      onclick: () => {
+        setTesting(false);
+        app.audio.ensure(); // ユーザー操作の中で AudioContext を起こす
+        app.playStartedAt ??= Date.now();
+        app.go('training');
+      },
+    },
+    s.skipNotice ? '始める' : '理解して始める',
+    h('span', { class: 'kbd-only kbd-key' }, 'Enter'),
+  ) as HTMLButtonElement;
+
   root.append(
     h(
       'main',
@@ -74,23 +91,14 @@ export const safetyScreen: Screen = (app, root) => {
         'div',
         { class: 'bottom-actions' },
         h('button', { type: 'button', class: 'btn secondary', onclick: () => app.go('top') }, '戻る'),
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'btn primary grow2',
-            onclick: () => {
-              setTesting(false);
-              app.audio.ensure(); // ユーザー操作の中で AudioContext を起こす
-              app.playStartedAt ??= Date.now();
-              app.go('training');
-            },
-          },
-          s.skipNotice ? '始める' : '理解して始める',
-        ),
+        startBtn,
       ),
     ),
   );
 
-  return () => app.audio.stopTones();
+  const offEnter = enterToClick(startBtn);
+  return () => {
+    offEnter();
+    app.audio.stopTones();
+  };
 };

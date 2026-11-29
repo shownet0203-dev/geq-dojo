@@ -4,6 +4,8 @@ export const DISTANCE_POINTS = [100, 50, 20];
 export const MAX_TIME_BONUS = 20;
 export const HINT_PENALTY = 20;
 export const OVERCUT_PENALTY = 5;
+/** タップ回答で外した 1 回あたりの減点 */
+export const MISS_PENALTY = 10;
 export const MAX_PER_QUESTION = DISTANCE_POINTS[0] + MAX_TIME_BONUS;
 
 export type EndKind = 'solved' | 'timeout' | 'gaveup';
@@ -23,6 +25,8 @@ export interface Outcome {
   timeSec: number;
   hintUsed: boolean;
   overCuts: number;
+  /** タップ回答で外した回数（正解するまで続けるため） */
+  misses?: number;
 }
 
 export interface Score {
@@ -32,6 +36,7 @@ export interface Score {
   timeBonus: number;
   hintPenalty: number;
   overCutPenalty: number;
+  missPenalty: number;
   total: number;
 }
 
@@ -94,7 +99,7 @@ export function centsError(answerFreq: number, correctFreq: number): number {
  * 2 か所同時のときは、各ハウリングの距離点の平均を基本点にする。
  */
 export function scoreQuestion(o: Outcome, timeScale = 30): Score {
-  const zero = { distance: null, base: 0, timeBonus: 0, hintPenalty: 0, overCutPenalty: 0, total: 0 };
+  const zero = { distance: null, base: 0, timeBonus: 0, hintPenalty: 0, overCutPenalty: 0, missPenalty: 0, total: 0 };
   const dists = o.targets.map(targetDistance);
   if (o.kind === 'gaveup' || dists.every((d) => d === null)) return zero;
   const points = dists.map((d) => {
@@ -108,6 +113,7 @@ export function scoreQuestion(o: Outcome, timeScale = 30): Score {
     o.kind === 'solved' && base > 0 ? Math.round(MAX_TIME_BONUS * Math.max(0, 1 - o.timeSec / timeScale)) : 0;
   const hintPenalty = o.hintUsed ? HINT_PENALTY : 0;
   const overCutPenalty = OVERCUT_PENALTY * o.overCuts;
-  const total = Math.max(0, base + timeBonus - hintPenalty - overCutPenalty);
-  return { distance, base, timeBonus, hintPenalty, overCutPenalty, total };
+  const missPenalty = MISS_PENALTY * (o.misses ?? 0);
+  const total = Math.max(0, base + timeBonus - hintPenalty - overCutPenalty - missPenalty);
+  return { distance, base, timeBonus, hintPenalty, overCutPenalty, missPenalty, total };
 }
