@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>成績</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#f5a524}a:hover{color:#ffc35c}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 20px 20px 24px; display: flex; flex-direction: column; gap: 16px; background: #121316; color: #e8e6e1; font-family: 'Noto Sans JP', sans-serif">
+  <div style="display: flex; align-items: center; gap: 8px; height: 44px">
+    <a href="Main.dc.html" aria-label="戻る" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #e8e6e1">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 18px; font-weight: 700">成績</h1>
+    <div style="margin-left: auto; display: flex; gap: 4px; padding: 3px; background: #1c1e22; border: 1px solid #33373d; border-radius: 8px">
+      <button type="button" style="min-height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: #f5a524; color: #121316; font-family: inherit; font-size: 12px; font-weight: 700">31</button>
+      <button type="button" style="min-height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #c9ced4; font-family: inherit; font-size: 12px">15</button>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+    <div style="padding: 10px; background: #1c1e22; border: 1px solid #33373d; border-radius: 10px">
+      <div style="font-size: 11px; color: #a7adb5">ベスト</div>
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700">684</div>
+    </div>
+    <div style="padding: 10px; background: #1c1e22; border: 1px solid #33373d; border-radius: 10px">
+      <div style="font-size: 11px; color: #a7adb5">セッション</div>
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700">12</div>
+    </div>
+    <div style="padding: 10px; background: #1c1e22; border: 1px solid #33373d; border-radius: 10px">
+      <div style="font-size: 11px; color: #a7adb5">正答率</div>
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700">58%</div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 10px; padding: 14px 12px; background: #1c1e22; border: 1px solid #33373d; border-radius: 10px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-size: 14px; font-weight: 700">帯域別の正答率</span>
+      <span style="font-size: 11px; color: #a7adb5">ぴったり正解の割合</span>
+    </div>
+    <sc-for list="{{rows}}" as="row" hint-placeholder-count="3">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 11px; color: #a7adb5">{{row.name}}</span>
+        <div style="display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 2px">
+          <sc-for list="{{row.cells}}" as="c" hint-placeholder-count="11">
+            <div style="height: 40px; border-radius: 3px; background: {{c.bg}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-family: 'JetBrains Mono', monospace; color: {{c.fg}}">
+              <span style="font-size: 10px; font-weight: 700">{{c.p}}</span>
+              <span style="font-size: 8px">{{c.f}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-for>
+    <div style="display: flex; align-items: center; gap: 6px; font-size: 10px; color: #a7adb5">
+      <span>0%</span>
+      <div style="flex: 1; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #2a2116, #6b4a17, #b47a1c, #f5a524, #ffd88a)"></div>
+      <span>100%</span>
+    </div>
+    <p style="margin: 0; font-size: 12px; color: #c9ced4">苦手：<b style="color: #ff7a70">80Hz 付近</b> と <b style="color: #ff7a70">6.3k〜8kHz</b></p>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 12px; background: #1c1e22; border: 1px solid #33373d; border-radius: 10px">
+    <span style="font-size: 14px; font-weight: 700">スコアの推移</span>
+    <svg viewBox="0 0 330 90" width="100%" height="90" role="img" aria-label="直近12セッションのスコア推移。右肩上がり">
+      <line x1="0" y1="80" x2="330" y2="80" stroke="#33373d"/>
+      <polyline fill="none" stroke="#f5a524" stroke-width="2" points="5,70 33,66 61,68 89,58 117,60 145,50 173,52 201,42 229,44 257,34 285,30 313,18"/>
+      <circle cx="313" cy="18" r="4" fill="#f5a524"/>
+    </svg>
+  </div>
+
+  <div style="margin-top: auto; display: flex; justify-content: space-between; align-items: center">
+    <span style="font-size: 11px; color: #a7adb5">記録はこの端末のブラウザにのみ保存</span>
+    <button type="button" style="min-height: 44px; padding: 0 12px; border: 1px solid #5a2f2b; border-radius: 8px; background: transparent; color: #ff7a70; font-family: inherit; font-size: 13px">記録をリセット</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    function cell(f, p) {
+      var scale = ['#2a2116', '#6b4a17', '#b47a1c', '#f5a524', '#ffd88a'];
+      var i = Math.min(4, Math.floor(p / 20));
+      return { f: f, p: p, bg: scale[i], fg: i >= 3 ? '#121316' : '#e8e6e1' };
+    }
+    function row(name, fs, ps) { return { name: name, cells: fs.map(function (f, i) { return cell(f, ps[i]); }) }; }
+    return { rows: [
+      row('低域', ['20','25','31.5','40','50','63','80','100','125','160','200'], [40,35,45,50,38,30,15,42,55,60,62]),
+      row('中域', ['250','315','400','500','630','800','1k','1.25k','1.6k','2k','2.5k'], [70,65,72,80,75,68,90,78,85,74,70]),
+      row('高域', ['3.15k','4k','5k','6.3k','8k','10k','12.5k','16k','20k'], [62,58,50,22,25,55,60,48,40])
+    ] };
+  }
+}
+</script>
+</body>
+</html>

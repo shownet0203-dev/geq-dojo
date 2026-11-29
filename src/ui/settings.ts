@@ -1,0 +1,100 @@
+import type { Screen } from '../app';
+import { DEFAULT_SETTINGS, type Settings } from '../storage';
+import { backHeader } from './common';
+import { h } from './dom';
+
+type Opt<K extends keyof Settings> = { value: Settings[K]; label: string };
+
+export const settingsScreen: Screen = (app, root) => {
+  const s = app.store.settings;
+
+  function update<K extends keyof Settings>(key: K, value: Settings[K]) {
+    s[key] = value;
+    app.save();
+    if (key === 'theme') app.applyTheme();
+    app.go('settings');
+  }
+
+  function group<K extends keyof Settings>(key: K, label: string, opts: Opt<K>[]): HTMLElement {
+    return h(
+      'div',
+      { class: 'stack-s', role: 'group', 'aria-label': label },
+      h('span', { class: 'muted small' }, label),
+      h(
+        'div',
+        { class: 'segment' },
+        ...opts.map((o) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              class: o.value === s[key] ? 'seg on' : 'seg',
+              'aria-pressed': String(o.value === s[key]),
+              onclick: () => update(key, o.value),
+            },
+            o.label,
+          ),
+        ),
+      ),
+    );
+  }
+
+  root.append(
+    h(
+      'main',
+      { class: 'screen narrow settings' },
+      backHeader('設定', () => app.go('top')),
+      group('bands', 'バンド数', [
+        { value: 15, label: '15（かんたん）' },
+        { value: 31, label: '31（標準）' },
+      ]),
+      group('range', '出題帯域', [
+        { value: 'all', label: '全域' },
+        { value: 'low', label: '低域' },
+        { value: 'mid', label: '中域' },
+        { value: 'high', label: '高域' },
+      ]),
+      group('timeLimit', '制限時間', [
+        { value: 0, label: 'なし' },
+        { value: 30, label: '30秒' },
+        { value: 15, label: '15秒' },
+      ]),
+      group('threshold', '正解とみなすカット量', [
+        { value: 3, label: '-3dB' },
+        { value: 6, label: '-6dB' },
+        { value: 9, label: '-9dB' },
+        { value: 12, label: '-12dB' },
+      ]),
+      group('count', '1セッションの問題数', [
+        { value: 5, label: '5問' },
+        { value: 10, label: '10問' },
+        { value: 20, label: '20問' },
+      ]),
+      group('theme', 'テーマ', [
+        { value: 'mixer', label: 'ミキサー風' },
+        { value: 'flat', label: 'フラット' },
+      ]),
+      h('p', { class: 'muted small' }, '音源の切り替え（ノイズ・音楽・声）と上級オプションは次のバージョンで追加予定です。'),
+      h(
+        'div',
+        { class: 'row-between' },
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'link-btn',
+            onclick: () => {
+              const { volume, skipNotice } = s;
+              Object.assign(s, DEFAULT_SETTINGS, { volume, skipNotice });
+              app.save();
+              app.applyTheme();
+              app.go('settings');
+            },
+          },
+          '初期値に戻す',
+        ),
+        h('span', { class: 'muted small' }, '変更は自動で保存されます'),
+      ),
+    ),
+  );
+};

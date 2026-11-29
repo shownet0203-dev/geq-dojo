@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>練習モード（スマホ横）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#f5a524}a:hover{color:#ffc35c}
+</style>
+</helmet>
+<div style="width: 844px; height: 390px; box-sizing: border-box; padding: 10px 48px 14px; display: flex; flex-direction: column; gap: 10px; background: #121316; color: #e8e6e1; font-family: 'Noto Sans JP', sans-serif">
+
+  <div style="display: flex; align-items: center; gap: 12px; height: 44px">
+    <a href="Main.dc.html" aria-label="トップへ戻る" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #e8e6e1">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <h1 style="margin: 0; font-size: 17px; font-weight: 700">練習モード</h1>
+    <div style="display: flex; gap: 4px; padding: 3px; margin-left: 12px; background: #1c1e22; border: 1px solid #33373d; border-radius: 8px">
+      <button type="button" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: #f5a524; color: #121316; font-family: inherit; font-size: 12px; font-weight: 700">ハウリング版</button>
+      <button type="button" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #c9ced4; font-family: inherit; font-size: 12px">純音版</button>
+    </div>
+    <div style="display: flex; gap: 4px; padding: 3px; background: #1c1e22; border: 1px solid #33373d; border-radius: 8px">
+      <button type="button" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #c9ced4; font-family: inherit; font-size: 12px">15</button>
+      <button type="button" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 6px; background: #f5a524; color: #121316; font-family: inherit; font-size: 12px; font-weight: 700">31</button>
+    </div>
+    <button type="button" style="margin-left: auto; height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #e5484d; color: #fff; font-family: inherit; font-size: 14px; font-weight: 700">停止</button>
+  </div>
+
+  <div style="display: flex; align-items: center; justify-content: center; gap: 16px; height: 76px; background: #1c1e22; border: 1px solid #33373d; border-radius: 10px">
+    <span style="width: 10px; height: 10px; border-radius: 50%; background: #4cd28a; box-shadow: 0 0 8px #4cd28a"></span>
+    <span style="font-size: 13px; color: #a7adb5">再生中</span>
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 40px; font-weight: 700; color: #f5a524">1.6<span style="font-size: 18px"> kHz</span></span>
+    <span style="font-size: 12px; color: #a7adb5">中域 · 声の「サ行」が刺さりやすい帯域</span>
+  </div>
+
+  <div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+    <sc-for list="{{rows}}" as="row" hint-placeholder-count="2">
+      <div style="flex: 1; display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 4px">
+        <sc-for list="{{row}}" as="b" hint-placeholder-count="16">
+          <button type="button" style="min-height: 44px; border-radius: 6px; border: 1px solid {{b.bd}}; background: {{b.bg}}; color: {{b.fg}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; padding: 0">{{b.f}}</button>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+  <span style="font-size: 11px; color: #a7adb5; text-align: center">バンドをタップすると、その中心周波数の音が鳴ります（もう一度タップで停止）</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var f = ['20','25','31.5','40','50','63','80','100','125','160','200','250','315','400','500','630','800','1k','1.25k','1.6k','2k','2.5k','3.15k','4k','5k','6.3k','8k','10k','12.5k','16k','20k'];
+    function btn(x) {
+      var on = x === '1.6k';
+      return { f: x, bg: on ? '#f5a524' : '#1c1e22', fg: on ? '#121316' : '#e8e6e1', bd: on ? '#f5a524' : '#33373d' };
+    }
+    return { rows: [f.slice(0, 16).map(btn), f.slice(16).map(btn)] };
+  }
+}
+</script>
+</body>
+</html>

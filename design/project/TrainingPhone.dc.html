@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>トレーニング（スマホ横）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#f5a524}a:hover{color:#ffc35c}
+</style>
+</helmet>
+<div style="width: 844px; height: 390px; box-sizing: border-box; padding: 10px 48px 10px; display: flex; flex-direction: column; gap: 8px; background: #121316; color: #e8e6e1; font-family: 'Noto Sans JP', sans-serif">
+
+  <div style="display: flex; align-items: center; gap: 16px; height: 44px">
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #a7adb5">Q3/10</span>
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700">0:18</span>
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: #f5a524">170<span style="font-size: 11px; color: #a7adb5"> pt</span></span>
+    <div style="flex: 1; display: flex; align-items: center; gap: 8px">
+      <span style="width: 8px; height: 8px; border-radius: 50%; background: #ff5a4f; box-shadow: 0 0 8px #ff5a4f"></span>
+      <div style="flex: 1; display: flex; gap: 2px" aria-hidden="true">
+        <sc-for list="{{leds}}" as="l" hint-placeholder-count="24">
+          <div style="flex: 1; height: 10px; border-radius: 1px; background: {{l}}"></div>
+        </sc-for>
+      </div>
+    </div>
+    <a href="Result.dc.html" style="height: 40px; padding: 0 14px; border-radius: 8px; background: #26292e; color: #e8e6e1; text-decoration: none; display: flex; align-items: center; font-size: 13px">ギブアップ</a>
+    <button type="button" style="height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #e5484d; color: #fff; font-family: inherit; font-size: 14px; font-weight: 700">停止</button>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 8px">
+    <button type="button" aria-label="低い帯域へ" style="width: 44px; height: 30px; border: 1px solid #33373d; border-radius: 6px; background: #1c1e22; color: #e8e6e1; display: flex; align-items: center; justify-content: center">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div style="flex: 1; height: 30px; box-sizing: border-box; padding: 3px; display: flex; gap: 2px; align-items: center; background: #1c1e22; border: 1px solid #33373d; border-radius: 6px" aria-label="31バンドの全体図。表示中の範囲を強調">
+      <sc-for list="{{mini}}" as="m" hint-placeholder-count="31">
+        <div style="flex: 1; height: 100%; border-radius: 2px; background: {{m.bg}}; display: flex; align-items: center; justify-content: center">
+          <div style="width: 60%; height: 3px; border-radius: 1px; margin-top: {{m.off}}px; background: {{m.k}}"></div>
+        </div>
+      </sc-for>
+    </div>
+    <button type="button" aria-label="高い帯域へ" style="width: 44px; height: 30px; border: 1px solid #33373d; border-radius: 6px; background: #1c1e22; color: #e8e6e1; display: flex; align-items: center; justify-content: center">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+  </div>
+
+  <div style="flex: 1; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; padding: 8px 8px 6px; background: linear-gradient(#1f2226, #181a1d); border: 1px solid #33373d; border-radius: 10px">
+    <sc-for list="{{bands}}" as="b" hint-placeholder-count="11">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; height: 12px; color: {{b.vc}}">{{b.v}}</span>
+        <div style="position: relative; width: 100%; height: 170px; display: flex; justify-content: center">
+          <div style="position: absolute; left: 18%; right: 18%; top: 85px; height: 1px; background: #4a4f57"></div>
+          <div style="width: 4px; height: 100%; border-radius: 2px; background: #0a0b0c; box-shadow: inset 0 0 0 1px #2c2f34"></div>
+          <div style="position: absolute; left: 50%; top: {{b.top}}px; width: 40px; height: 24px; margin-left: -20px; margin-top: -12px; border-radius: 4px; background: linear-gradient(#e6e6e6, #9a9a9a); box-shadow: 0 2px 4px rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center">
+            <div style="width: 30px; height: 2px; background: {{b.kc}}"></div>
+          </div>
+        </div>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #c9ced4">{{b.f}}</span>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var f = ['20','25','31.5','40','50','63','80','100','125','160','200','250','315','400','500','630','800','1k','1.25k','1.6k','2k','2.5k','3.15k','4k','5k','6.3k','8k','10k','12.5k','16k','20k'];
+    var cuts = { '1.25k': -3, '1.6k': -4.5 };
+    var from = 14, to = 24;
+    var mini = f.map(function (x, i) {
+      var db = cuts[x] || 0;
+      var inWin = i >= from && i <= to;
+      return { bg: inWin ? '#3a3f46' : 'transparent', k: db ? '#f5a524' : '#6b7079', off: -db * 1.4 };
+    });
+    var bands = f.slice(from, to + 1).map(function (x) {
+      var db = cuts[x] || 0;
+      return { f: x, top: 85 - db / 12 * 78, v: db ? db.toFixed(1) : '0', vc: db ? '#f5a524' : '#6b7079', kc: db ? '#d98a0b' : '#333' };
+    });
+    var leds = [];
+    for (var i = 0; i < 24; i++) leds.push(i >= 19 ? '#2a1a19' : i >= 15 ? '#ff5a4f' : i >= 10 ? '#f5a524' : '#4cd28a');
+    return { mini: mini, bands: bands, leds: leds };
+  }
+}
+</script>
+</body>
+</html>

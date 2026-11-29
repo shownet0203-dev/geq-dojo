@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>トレーニング（PC・フラット）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2457c5}a:hover{color:#163c8f}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; padding: 20px 32px 24px; display: flex; flex-direction: column; gap: 16px; background: #f4f5f7; color: #1d2330; font-family: 'Noto Sans JP', sans-serif">
+
+  <div style="display: flex; align-items: center; gap: 24px; height: 52px">
+    <span style="font-size: 22px; font-weight: 900">GEQ道場</span>
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 14px; color: #5b6475">Q3 / 10</span>
+      <div style="width: 160px; height: 6px; border-radius: 3px; background: #dfe3ea"><div style="width: 30%; height: 100%; border-radius: 3px; background: #2457c5"></div></div>
+    </div>
+    <div style="display: flex; gap: 6px">
+      <span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #e6eaf1; color: #3b4456">31バンド</span>
+      <span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #e6eaf1; color: #3b4456">ハウリングのみ</span>
+      <span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #e6eaf1; color: #3b4456">判定 -6dB</span>
+    </div>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 24px">
+      <div style="display: flex; flex-direction: column; align-items: flex-end">
+        <span style="font-size: 11px; color: #5b6475">残り時間</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 700">0:18</span>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end">
+        <span style="font-size: 11px; color: #5b6475">スコア</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 700; color: #2457c5">170</span>
+      </div>
+      <button type="button" style="height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: #d33a3f; color: #fff; font-family: inherit; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+        停止
+      </button>
+    </div>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 20px; padding: 16px 20px; background: #fff; border-radius: 16px; box-shadow: 0 1px 2px rgba(20,30,50,0.06)">
+    <span style="font-size: 14px; font-weight: 700; color: #c4292f; width: 150px">ハウリング中</span>
+    <div style="flex: 1; height: 12px; border-radius: 6px; background: #eef0f4; overflow: hidden" aria-hidden="true">
+      <div style="width: 72%; height: 100%; border-radius: 6px; background: #e5484d"></div>
+    </div>
+    <span style="font-size: 13px; color: #3b4456; width: 300px; text-align: right">フェーダーを下げてハウリングを止めよう</span>
+  </div>
+
+  <div style="flex: 1; display: flex; gap: 12px; padding: 20px 20px 16px; background: #fff; border-radius: 16px; box-shadow: 0 1px 2px rgba(20,30,50,0.06)">
+    <div style="display: flex; flex-direction: column; justify-content: space-between; padding: 22px 0 28px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #5b6475; text-align: right; width: 28px">
+      <span>+12</span><span>+6</span><span>0</span><span>-6</span><span>-12</span>
+    </div>
+    <div style="flex: 1; display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 2px">
+      <sc-for list="{{bands}}" as="b" hint-placeholder-count="31">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; height: 14px; color: {{b.vc}}">{{b.v}}</span>
+          <div style="position: relative; width: 100%; height: 400px; display: flex; justify-content: center">
+            <div style="position: absolute; left: 15%; right: 15%; top: 200px; height: 1px; background: #c9cfd9"></div>
+            <div style="width: 6px; height: 100%; border-radius: 3px; background: #e6eaf1"></div>
+            <div style="position: absolute; left: 50%; width: 6px; margin-left: -3px; top: {{b.barTop}}px; height: {{b.barH}}px; border-radius: 3px; background: #2457c5"></div>
+            <div style="position: absolute; left: 50%; top: {{b.top}}px; width: 20px; height: 20px; margin-left: -10px; margin-top: -10px; border-radius: 50%; background: #fff; border: 3px solid {{b.kc}}; box-sizing: border-box; box-shadow: 0 1px 3px rgba(20,30,50,0.25)"></div>
+          </div>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #3b4456; white-space: nowrap">{{b.f}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 10px">
+    <button type="button" style="height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #e6eaf1; color: #1d2330; font-family: inherit; font-size: 14px">ヒント <span style="color: #5b6475; font-size: 12px">（-20点）</span></button>
+    <button type="button" style="height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #e6eaf1; color: #1d2330; font-family: inherit; font-size: 14px">ギブアップ</button>
+    <button type="button" style="height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #e6eaf1; color: #1d2330; font-family: inherit; font-size: 14px">フラットに戻す</button>
+    <span style="margin-left: auto; font-size: 12px; color: #5b6475">↑↓ フェーダー操作　←→ バンド移動　ダブルクリックで 0dB</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var f = ['20','25','31.5','40','50','63','80','100','125','160','200','250','315','400','500','630','800','1k','1.25k','1.6k','2k','2.5k','3.15k','4k','5k','6.3k','8k','10k','12.5k','16k','20k'];
+    var cuts = { '1.25k': -3, '1.6k': -4.5 };
+    var bands = f.map(function (x) {
+      var db = cuts[x] || 0;
+      var top = 200 - db / 12 * 190;
+      return { f: x, top: top, barTop: Math.min(200, top), barH: Math.abs(top - 200), v: db ? db.toFixed(1) : '0', vc: db ? '#2457c5' : '#8a93a3', kc: db ? '#2457c5' : '#9aa3b2' };
+    });
+    return { bands: bands };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>GEQ道場 トップ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#f5a524}a:hover{color:#ffc35c}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 56px 24px 32px; display: flex; flex-direction: column; gap: 28px; background: #121316; color: #e8e6e1; font-family: 'Noto Sans JP', sans-serif">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.2em; color: #f5a524">GRAPHIC EQ TRAINER</span>
+    <h1 style="margin: 0; font-size: 44px; font-weight: 900; letter-spacing: 0.02em">GEQ道場</h1>
+    <p style="margin: 0; font-size: 15px; color: #a7adb5">ハウリングを聴き分けて、止める。</p>
+  </div>
+
+  <div style="height: 120px; box-sizing: border-box; padding: 14px 12px; background: #1c1e22; border: 1px solid #33373d; border-radius: 10px; display: flex; align-items: flex-end; gap: 4px" aria-hidden="true">
+    <sc-for list="{{bars}}" as="b" hint-placeholder-count="31">
+      <div style="flex: 1; height: {{b.h}}%; background: {{b.c}}; border-radius: 2px"></div>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <a href="Safety.dc.html" style="display: flex; align-items: center; justify-content: center; height: 60px; border-radius: 10px; background: #f5a524; color: #121316; font-size: 18px; font-weight: 700; text-decoration: none">トレーニング開始</a>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center">
+      <span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #26292e; color: #c9ced4">31バンド</span>
+      <span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #26292e; color: #c9ced4">ハウリングのみ</span>
+      <span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #26292e; color: #c9ced4">全域</span>
+      <span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #26292e; color: #c9ced4">10問</span>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+    <a href="Practice.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 88px; border-radius: 10px; background: #1c1e22; border: 1px solid #33373d; color: #e8e6e1; text-decoration: none; font-size: 13px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12h2M7 7v10M11 4v16M15 8v8M19 10v4M21 12h0"/></svg>
+      練習モード
+    </a>
+    <a href="Stats.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 88px; border-radius: 10px; background: #1c1e22; border: 1px solid #33373d; color: #e8e6e1; text-decoration: none; font-size: 13px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      成績
+    </a>
+    <a href="Settings.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 88px; border-radius: 10px; background: #1c1e22; border: 1px solid #33373d; color: #e8e6e1; text-decoration: none; font-size: 13px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+      設定
+    </a>
+  </div>
+
+  <div style="padding: 16px; border-radius: 10px; background: #1c1e22; border: 1px solid #33373d; display: flex; justify-content: space-between; align-items: center">
+    <span style="font-size: 13px; color: #a7adb5">ベストスコア</span>
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 700">—</span>
+  </div>
+
+  <div style="margin-top: auto; display: flex; gap: 8px; align-items: flex-start; font-size: 12px; line-height: 1.6; color: #a7adb5">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f5a524" stroke-width="2" stroke-linecap="round" style="flex: none; margin-top: 2px" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v0"/></svg>
+    <span>ハウリング音は耳に負担がかかります。音量を下げてからお使いください。ログイン不要・データは端末内にのみ保存されます。</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var shape = [30,34,38,40,44,46,48,50,52,54,56,58,60,62,64,66,62,58,54,90,52,56,58,60,58,54,50,46,42,38,34];
+    var bars = shape.map(function (h, i) { return { h: h, c: i === 19 ? '#ff5a4f' : '#3a3f46' }; });
+    return { bars: bars };
+  }
+}
+</script>
+</body>
+</html>
