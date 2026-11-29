@@ -1,7 +1,7 @@
 import type { Screen, SummaryData } from '../app';
 import { bandsFor, freqLabel, octaveStepThirds, qFor, REGION_LABEL, regionOf } from '../bands';
 import { effectiveThreshold, eqResponseDb, howlLevel } from '../eq';
-import { formatOctaves, generateSession, type QuestionResult } from '../game';
+import { formatOctaves, generateSession, isPlayable, type QuestionResult } from '../game';
 import { assignAnswers, centsError, countOverCuts, scoreQuestion, targetDistance, type EndKind, type TargetOutcome } from '../scoring';
 import { settingChips } from './common';
 import { h, icon, ICONS } from './dom';
@@ -19,7 +19,11 @@ const exactLabel = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(2)}k` : `${
 
 export const trainingScreen: Screen = (app, root) => {
   const s = { ...app.store.settings };
-  const centers = bandsFor(s.bands);
+  // 出題しない帯域（50Hz 以下・16kHz 以上）はトレーニング画面に出さない。
+  // この画面の中のバンド番号は表示しているバンドだけで数え、記録するときに全バンドの番号に直す
+  const allCenters = bandsFor(s.bands);
+  const centers = allCenters.filter(isPlayable);
+  const bandOffset = allCenters.findIndex(isPlayable);
   const q = qFor(s.bands);
   const endless = s.count === 0;
   // 無制限モードは 50 問ずつ出題を足していく
@@ -27,7 +31,15 @@ export const trainingScreen: Screen = (app, root) => {
   const questions = makeQuestions(endless ? 50 : s.count);
   const gains = centers.map(() => 0);
   const results: QuestionResult[] = [];
-  const defaultMsg = s.dual ? '2か所でハウリング中。両方止めよう' : 'フェーダーを下げてハウリングを止めよう';
+  const tap = s.answerMode === 'tap';
+  const defaultMsg = tap
+    ? s.dual
+      ? '2か所でハウリング中。鳴っている帯域を2つタップ'
+      : '鳴っている帯域のフェーダーをタップ'
+    : s.dual
+      ? '2か所でハウリング中。両方止めよう'
+      : 'フェーダーを下げてハウリングを止めよう';
+  let selected: number[] = []; // タップ回答で選んだバンド
 
   let qi = 0;
   let state: 'playing' | 'paused' | 'result' = 'playing';
@@ -95,7 +107,7 @@ export const trainingScreen: Screen = (app, root) => {
         gains[i] = v;
         onGainChange();
       },
-      s.faderMode,
+      tap ? () => onTap(i) : undefined,
     ),
   );
   const fadersWrap = h('div', { class: 'faders', style: `--n:${centers.length}` }, ...faders.map((f) => f.el));
@@ -150,6 +162,28 @@ export const trainingScreen: Screen = (app, root) => {
     fadersWrap,
   );
 
+  // ---------- タップ回答 ----------
+  // フェーダーと同じ画面で、バンドをタップすると回答。選んだバンドは判定量だけ下がった表示にする
+  function renderKeys(correct: number[] = []) {
+    faders.forEach((f, i) => {
+      const on = selected.includes(i);
+      f.setValue(on ? -s.threshold : 0);
+      f.el.classList.toggle('selected', on);
+      f.el.classList.toggle('correct', correct.includes(i));
+      f.track.setAttribute('aria-pressed', String(on));
+      f.setDisabled(state !== 'playing');
+    });
+    renderMinimap();
+  }
+  function onTap(i: number) {
+    if (state !== 'playing') return;
+    selected = selected.includes(i) ? selected.filter((x) => x !== i) : [...selected, i];
+    renderKeys();
+    const need = current().indices.length;
+    if (selected.length >= need) finish('solved');
+    else if (need > 1) msgEl.textContent = selected.length ? 'あと1つ選んでください' : defaultMsg;
+  }
+
   // ---------- フッター ----------
   const hintBtn = h('button', { type: 'button', class: 'btn secondary', onclick: () => onHint() }, 'ヒント ', h('span', { class: 'muted small' }, '（-20点）'));
   const giveUpBtn = h('button', { type: 'button', class: 'btn secondary', onclick: () => state === 'playing' && finish('gaveup') }, 'ギブアップ');
@@ -172,7 +206,7 @@ export const trainingScreen: Screen = (app, root) => {
     { class: 'train-footer' },
     hintBtn,
     giveUpBtn,
-    flatBtn,
+    tap ? null : flatBtn,
     h('span', { class: 'kbd-help muted small' }, '↑↓ フェーダー　←→ バンド移動　ダブルクリックで 0dB　Esc 一時停止'),
   );
 
@@ -181,7 +215,7 @@ export const trainingScreen: Screen = (app, root) => {
 
   const main = h(
     'main',
-    { class: `screen training size-${s.faderSize} mode-${s.faderMode}${s.faderSize === 'auto' ? '' : ' sized'}` },
+    { class: `screen training size-${s.faderSize} answer-${s.answerMode}${s.faderSize === 'auto' ? '' : ' sized'}` },
     rotateHint,
     header,
     meter,
@@ -207,6 +241,7 @@ export const trainingScreen: Screen = (app, root) => {
   }
 
   function startQuestion() {
+    selected = [];
     gains.fill(0);
     faders.forEach((f) => {
       f.setValue(0);
@@ -223,6 +258,7 @@ export const trainingScreen: Screen = (app, root) => {
     runStart = performance.now();
     running = true;
     state = 'playing';
+    if (tap) renderKeys();
     updateHeader();
     startSound();
     onGainChange();
@@ -271,14 +307,24 @@ export const trainingScreen: Screen = (app, root) => {
     renderMeter(0);
     faders.forEach((f) => f.setDisabled(true));
     hintBtn.disabled = giveUpBtn.disabled = flatBtn.disabled = true;
+    if (tap) renderKeys(current().indices);
 
     const cq = current();
-    const answers = kind === 'gaveup' ? cq.indices.map(() => null) : assignAnswers(gains, cq.indices);
+    // タップ回答では、選んだバンドを大きくカットしたものとみなして同じ方法で割り当てる
+    const answerGains = tap ? centers.map((_, i) => (selected.includes(i) ? -12 : 0)) : gains;
+    const answers = kind === 'gaveup' ? cq.indices.map(() => null) : assignAnswers(answerGains, cq.indices);
     const targets: TargetOutcome[] = cq.indices.map((c, k) => ({ correctIndex: c, answerIndex: answers[k], freq: cq.freqs[k] }));
-    const outcome = { kind, targets, timeSec: acc, hintUsed, overCuts: countOverCuts(gains, answers) };
+    const outcome = { kind, targets, timeSec: acc, hintUsed, overCuts: countOverCuts(answerGains, answers) };
     const score = scoreQuestion(outcome, s.timeLimit || 30);
     const result: QuestionResult = { ...outcome, score };
-    results.push(result);
+    results.push({
+      ...result,
+      targets: result.targets.map((t) => ({
+        ...t,
+        correctIndex: t.correctIndex + bandOffset,
+        answerIndex: t.answerIndex === null ? null : t.answerIndex + bandOffset,
+      })),
+    });
     total += score.total;
     updateHeader();
     msgEl.textContent = kind === 'solved' ? 'ハウリングが止まりました！' : kind === 'timeout' ? '時間切れ' : 'ギブアップ';
@@ -323,7 +369,7 @@ export const trainingScreen: Screen = (app, root) => {
         h(
           'div',
           { class: 'freq-box' },
-          h('span', { class: 'tiny muted' }, 'あなたのカット'),
+          h('span', { class: 'tiny muted' }, tap ? 'あなたの回答' : 'あなたのカット'),
           h('span', { class: 'mono freq' }, af !== null ? freqLabel(af) : '—', af !== null ? h('small', null, 'Hz') : null),
           af !== null && t.answerIndex !== null
             ? h('span', { class: 'tiny muted' }, `誤差 ${formatOctaves(t.answerIndex - t.correctIndex, octaveStepThirds(s.bands))} oct（${centsError(af, t.freq)} cent）`)

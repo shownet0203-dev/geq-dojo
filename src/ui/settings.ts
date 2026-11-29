@@ -91,11 +91,17 @@ export const settingsScreen: Screen = (app, root) => {
         { value: 20, label: '20問' },
         { value: 0, label: '無制限' },
       ]),
-      group('faderMode', 'フェーダーの操作', [
-        { value: 'slide', label: 'スライド' },
-        { value: 'button', label: 'ボタン（▲▼）' },
+      group('answerMode', '回答方法', [
+        { value: 'fader', label: 'フェーダー' },
+        { value: 'tap', label: 'タップで回答' },
       ]),
-      h('p', { class: 'muted small' }, s.faderMode === 'button' ? '▲▼ を押すと 1.5dB ずつ動きます（長押しで連続）。' : 'つまみをドラッグして動かします。溝をタップするとその位置へ移動します。'),
+      h(
+        'p',
+        { class: 'muted small' },
+        s.answerMode === 'tap'
+          ? 'フェーダー画面のまま、鳴っている帯域のフェーダーをタップして答えます。タップした時点で判定します（2か所同時は2つ選ぶと判定）。'
+          : 'フェーダーを下げて、ハウリングが止まったら正解です。',
+      ),
       group('faderSize', 'フェーダーのサイズ', [
         { value: 'auto', label: '自動' },
         { value: 's', label: '小' },

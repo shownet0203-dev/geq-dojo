@@ -11,6 +11,7 @@ export function settingChips(s: Settings): HTMLElement {
     s.timeLimit ? `${s.timeLimit}秒` : null,
     s.offset ? 'ずらし' : null,
     s.dual ? '2か所' : null,
+    s.answerMode === 'tap' ? 'タップ回答' : null,
     s.count ? `${s.count}問` : '無制限',
   ].filter(Boolean) as string[];
   return h('div', { class: 'chips' }, ...chips.map((c) => h('span', { class: 'chip' }, c)));

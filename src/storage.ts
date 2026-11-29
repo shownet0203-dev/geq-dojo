@@ -23,8 +23,8 @@ export interface Settings {
   timeLimit: 0 | 15 | 30;
   /** フェーダーの太さ。auto は画面幅に合わせる（PC は全バンドが収まる） */
   faderSize: 'auto' | 's' | 'm' | 'l';
-  /** フェーダーの操作方法: スライド（ドラッグ）／ボタン（▲▼） */
-  faderMode: 'slide' | 'button';
+  /** 回答方法: フェーダーを下げてハウリングを止める／周波数ボタンをタップして答える */
+  answerMode: 'fader' | 'tap';
   /** 上級: ハウリング周波数を中心からずらす */
   offset: boolean;
   /** 上級: 2 か所同時にハウリング */
@@ -41,6 +41,7 @@ export interface SessionRecord {
   source?: Source;
   offset?: boolean;
   dual?: boolean;
+  answerMode?: 'fader' | 'tap';
   score: number;
   max: number;
   perfect: number;
@@ -71,7 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   range: 'all',
   timeLimit: 0,
   faderSize: 'auto',
-  faderMode: 'slide',
+  answerMode: 'fader',
   offset: false,
   dual: false,
   volume: 0.4,
@@ -79,11 +80,12 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 /** ベストスコアの記録キー。難しさが変わる条件（音源・上級オプション）ごとに分ける */
-export function bestKey(s: Pick<Settings, 'bands' | 'count' | 'source' | 'offset' | 'dual'>): string {
+export function bestKey(s: Pick<Settings, 'bands' | 'count' | 'source' | 'offset' | 'dual' | 'answerMode'>): string {
   let key = `${s.bands}-${s.count}`;
   if (s.source !== 'howl') key += `-${s.source}`;
   if (s.offset) key += '-offset';
   if (s.dual) key += '-dual';
+  if (s.answerMode === 'tap') key += '-tap';
   return key;
 }
 

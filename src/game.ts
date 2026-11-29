@@ -34,7 +34,7 @@ export function minDualGap(bands: BandCount): number {
 /**
  * 出題に使う周波数の範囲（練習モードでは全バンドを聴ける）。
  * 50Hz 以下は「バタバタ」という振動音になって音程が分からず、16kHz 以上は再生環境で音が崩れるため除外する。
- * フェーダーは実機どおり全バンド表示する。
+ * トレーニング画面のフェーダーもこの範囲だけ表示する。
  */
 export const QUESTION_MIN_FREQ = 63;
 export const QUESTION_MAX_FREQ = 12500;

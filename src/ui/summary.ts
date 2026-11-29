@@ -38,6 +38,7 @@ export const summaryScreen: Screen = (app, root, raw) => {
     source: s.source,
     offset: s.offset,
     dual: s.dual,
+    answerMode: s.answerMode,
     score: total,
     max,
     perfect,
