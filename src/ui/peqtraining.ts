@@ -27,12 +27,13 @@ export const peqTrainingScreen: Screen = (app, root) => {
   const questions = makeQuestions(endless ? 50 : s.count);
   const filters = defaultFilters();
   const results: QuestionResult[] = [];
-  const defaultMsg = s.dual ? '2か所でハウリング中。両方止めよう' : 'ポイントを動かしてハウリングを止めよう';
+  const defaultMsg = s.dual ? '2か所でハウリング中。両方止めたら「決定」' : 'ハウリングを止めて、耳で確かめたら「決定」';
 
   let qi = 0;
   let state: 'playing' | 'paused' | 'result' = 'playing';
   let selected = 1;
   let hintUsed = false;
+  let hint = ''; // 出したヒントの文（操作で変わると止まったことが分かるので、押した時点の文を残す）
   let total = 0;
   let acc = 0; // 一時停止までの経過秒
   let runStart = 0;
@@ -163,6 +164,7 @@ export const peqTrainingScreen: Screen = (app, root) => {
     // グラフが同じオブジェクトを見ているので、中身だけ初期値に戻す
     defaultFilters().forEach((x, i) => Object.assign(filters[i], x));
     hintUsed = false;
+    hint = '';
     acc = 0;
     runStart = performance.now();
     running = true;
@@ -188,11 +190,8 @@ export const peqTrainingScreen: Screen = (app, root) => {
     st.forEach((x, k) => app.audio.setHowlLevel(x.level, k));
     app.audio.setBedEq(filters);
     meter.render(Math.max(...st.map((x) => x.level)), true);
-    const remaining = st.filter((x) => !x.stopped).length;
-    decideBtn.classList.toggle('ready', remaining === 0);
-    if (remaining === 0) meter.msgEl.textContent = '止まった！ 追い込んだら「決定」';
-    else if (hintUsed) meter.msgEl.textContent = hintText();
-    else meter.msgEl.textContent = s.dual && remaining === 1 ? 'あと1か所！' : defaultMsg;
+    // 止まったかどうかは耳で判断してもらうため、画面では知らせない
+    meter.msgEl.textContent = hint || defaultMsg;
   }
 
   function hintText() {
@@ -203,7 +202,8 @@ export const peqTrainingScreen: Screen = (app, root) => {
     if (state !== 'playing' || hintUsed) return;
     hintUsed = true;
     hintBtn.disabled = true;
-    meter.msgEl.textContent = hintText();
+    hint = hintText();
+    meter.msgEl.textContent = hint;
   }
 
   function decide() {

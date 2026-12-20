@@ -250,9 +250,7 @@ export const trainingScreen: Screen = (app, root) => {
     const st = howlStates();
     st.forEach((x, k) => app.audio.setHowlLevel(x.level, k));
     renderMeter(Math.max(...st.map((x) => x.level)));
-    const remaining = st.filter((x) => !x.stopped).length;
-    if (remaining === 0) finish('solved');
-    else if (s.dual && !hintUsed) msgEl.textContent = remaining === 1 ? 'あと1か所！' : defaultMsg;
+    if (st.every((x) => x.stopped)) finish('solved');
   }
 
   function onHint() {
@@ -300,7 +298,7 @@ export const trainingScreen: Screen = (app, root) => {
     });
     total += score.total;
     updateHeader();
-    msgEl.textContent = kind === 'solved' ? 'ハウリングが止まりました！' : kind === 'timeout' ? '時間切れ' : 'ギブアップ';
+    msgEl.textContent = kind === 'solved' ? '' : kind === 'timeout' ? '時間切れ' : 'ギブアップ';
     if (tap && kind === 'solved') {
       // タップ回答は正解したらそのまま次の問題へ（結果はメーターの横に短く表示）
       msgEl.textContent = `正解！ ${freqLabel(centers[cq.indices[0]])}${cq.indices.length > 1 ? ` / ${freqLabel(centers[cq.indices[1]])}` : ''}Hz　+${score.total}点`;
