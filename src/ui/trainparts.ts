@@ -52,22 +52,31 @@ export function createTrainHeader(s: Settings, onStop: () => void) {
   };
 }
 
-/** LED 風のハウリングメーターとメッセージ */
+/** LED 風のハウリングメーターとメッセージ。耳で判断する練習なので、ゲージは普段隠しておき、ボタンで表示する */
 export function createMeter(message: string) {
   const leds = Array.from({ length: LED_COUNT }, () => h('div', { class: 'led' }));
   const msgEl = h('span', { class: 'meter-msg' }, message);
   const dot = h('span', { class: 'howl-dot' });
   const label = h('span', { class: 'howl-label' }, 'HOWLING');
+  const toggleBtn = h('button', { type: 'button', class: 'meter-toggle', 'aria-pressed': 'false', onclick: () => toggle() }, 'ゲージを見る');
   const el = h(
     'div',
-    { class: 'panel meter' },
+    { class: 'panel meter gauge-off' },
     h('div', { class: 'meter-status' }, dot, label),
     h('div', { class: 'leds', 'aria-hidden': 'true' }, ...leds),
     msgEl,
+    toggleBtn,
   );
+  function toggle() {
+    const off = el.classList.toggle('gauge-off');
+    toggleBtn.textContent = off ? 'ゲージを見る' : 'ゲージを隠す';
+    toggleBtn.setAttribute('aria-pressed', String(!off));
+    toggleBtn.blur(); // 続けてキーボードで操作できるように、ボタンにフォーカスを残さない
+  }
   return {
     el,
     msgEl,
+    toggle,
     render(level: number, playing: boolean) {
       const lit = Math.round((Math.min(level, 1.3) / 1.3) * LED_COUNT);
       leds.forEach((led, i) => {

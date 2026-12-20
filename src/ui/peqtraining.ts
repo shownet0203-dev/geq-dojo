@@ -139,7 +139,7 @@ export const peqTrainingScreen: Screen = (app, root) => {
       h(
         'p',
         { class: 'kbd-help kbd-only muted small' },
-        '1〜4 バンド選択　←→ 周波数　↑↓ ゲイン（Shift で大きく）　Z/X・ホイール Q　0 リセット　Space フラット　H ヒント　G ギブアップ　Esc 一時停止',
+        '1〜4 バンド選択　←→ 周波数　↑↓ ゲイン（Shift で大きく）　Z/X・ホイール Q　0 リセット　Space フラット　H ヒント　M ゲージ　G ギブアップ　Esc 一時停止',
       ),
     ),
     overlay,
@@ -426,6 +426,7 @@ export const peqTrainingScreen: Screen = (app, root) => {
     else if (k === ' ') flatBtn.click();
     else if (k === 'Enter') decide();
     else if (k === 'h') onHint();
+    else if (k === 'm') meter.toggle();
     else if (k === 'g') finish('gaveup');
     else return;
     e.preventDefault();

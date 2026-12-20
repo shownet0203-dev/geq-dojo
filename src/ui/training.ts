@@ -179,8 +179,8 @@ export const trainingScreen: Screen = (app, root) => {
       'span',
       { class: 'kbd-help kbd-only muted small' },
       tap
-        ? '←→ バンド選択　Enter 回答　H ヒント　G ギブアップ　Esc 一時停止'
-        : '←→ バンド選択　↑↓ 上げ下げ（Shift で 3dB）　0 リセット　Space フラット　H ヒント　G ギブアップ　Esc 一時停止',
+        ? '←→ バンド選択　Enter 回答　H ヒント　M ゲージ　G ギブアップ　Esc 一時停止'
+        : '←→ バンド選択　↑↓ 上げ下げ（Shift で 3dB）　0 リセット　Space フラット　H ヒント　M ゲージ　G ギブアップ　Esc 一時停止',
     ),
   );
 
@@ -525,6 +525,7 @@ export const trainingScreen: Screen = (app, root) => {
       return;
     }
     if (k === 'h') onHint();
+    else if (k === 'm') meter.toggle();
     else if (k === 'g') finish('gaveup');
     else if (k === ' ' && !tap && active?.tagName !== 'BUTTON') {
       e.preventDefault();

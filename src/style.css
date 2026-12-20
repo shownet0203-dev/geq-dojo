@@ -355,6 +355,17 @@ input[type='range'] { width: 100%; accent-color: var(--accent); min-height: 32px
 .kbd-key { display: none; font-family: ui-monospace, Consolas, monospace; font-size: 11px; font-weight: 400; padding: 1px 6px; border-radius: 4px; border: 1px solid currentColor; opacity: 0.6; }
 @media (hover: hover) and (pointer: fine) { .kbd-key.kbd-only { display: inline-block; } }
 
+/* ===== ハウリングのゲージ（普段は隠す） ===== */
+.meter-toggle { flex: none; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.meter.gauge-off .leds { display: none; }
+.meter.gauge-off .meter-msg { flex: 1; width: auto; max-width: none; }
+@media (max-width: 600px) {
+  /* 縦画面ではゲージを 2 段目に出す */
+  .meter { flex-wrap: wrap; }
+  .meter .meter-msg { flex: 1; width: auto; max-width: none; }
+  .meter .leds { order: 1; flex: 1 0 100%; }
+}
+
 /* ===== 4 バンド PEQ ===== */
 :root, [data-theme='mixer'] { --b0: #ff8a5c; --b1: #f5c542; --b2: #4cd2a0; --b3: #6aa8ff; }
 [data-theme='flat'] { --b0: #d9541e; --b1: #a87800; --b2: #17865a; --b3: #2457c5; }
