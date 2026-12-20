@@ -17,6 +17,10 @@ export interface TargetOutcome {
   answerIndex: number | null;
   /** 実際のハウリング周波数（ずらしオプションでは中心周波数と異なる） */
   freq: number;
+  /** PEQ の回答周波数 */
+  answerFreq?: number | null;
+  /** PEQ の誤差の段階（バンド番号ではなく周波数の誤差で決める）。指定があれば採点に優先して使う */
+  distance?: number | null;
 }
 
 export interface Outcome {
@@ -41,6 +45,7 @@ export interface Score {
 }
 
 export function targetDistance(t: TargetOutcome): number | null {
+  if (t.distance !== undefined) return t.distance;
   return t.answerIndex === null ? null : Math.abs(t.answerIndex - t.correctIndex);
 }
 

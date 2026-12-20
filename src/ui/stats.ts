@@ -6,16 +6,21 @@ import { h } from './dom';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/** 成績の集計単位: GEQ のバンド数ごと、または PEQ */
+type Group = BandCount | 'peq';
+
 /** 成績画面: 帯域別の正答率ヒートマップとスコアの推移（データは端末内のみ） */
 export const statsScreen: Screen = (app, root, raw) => {
-  const bands: BandCount = (raw as BandCount | undefined) ?? app.store.settings.bands;
+  const cfg = app.store.settings;
+  const group: Group = (raw as Group | undefined) ?? (cfg.eqMode === 'peq' ? 'peq' : cfg.bands);
+  const bands: BandCount = group === 'peq' ? 31 : group; // PEQ は最寄りの 31 バンドで集計している
   const store = app.store;
 
   const centers = bandsFor(bands);
-  const st = store.bandStats[String(bands)] ?? { n: [], hit: [] };
-  const history = store.history.filter((r) => r.bands === bands);
+  const st = store.bandStats[String(group)] ?? { n: [], hit: [] };
+  const history = store.history.filter((r) => (group === 'peq' ? r.eqMode === 'peq' : r.eqMode !== 'peq' && r.bands === bands));
   const bestScores = Object.entries(store.best)
-    .filter(([k]) => k.startsWith(`${bands}-`) && !k.startsWith(`${bands}-0`)) // 無制限モードは平均点なので除く
+    .filter(([k]) => k.startsWith(`${group}-`) && !k.startsWith(`${group}-0`)) // 無制限モードは平均点なので除く
     .map(([, v]) => v);
   const totalN = centers.reduce((a, _, i) => a + (st.n[i] ?? 0), 0);
   const totalHit = centers.reduce((a, _, i) => a + (st.hit[i] ?? 0), 0);
@@ -24,11 +29,11 @@ export const statsScreen: Screen = (app, root, raw) => {
   const tabs = h(
     'div',
     { class: 'segment small-seg' },
-    ...([31, 15] as BandCount[]).map((b) =>
+    ...([31, 15, 'peq'] as Group[]).map((b) =>
       h(
         'button',
-        { type: 'button', class: b === bands ? 'seg on' : 'seg', 'aria-pressed': String(b === bands), onclick: () => b !== bands && app.go('stats', b) },
-        `${b}`,
+        { type: 'button', class: b === group ? 'seg on' : 'seg', 'aria-pressed': String(b === group), onclick: () => b !== group && app.go('stats', b) },
+        b === 'peq' ? 'PEQ' : `${b}`,
       ),
     ),
   );
@@ -150,7 +155,7 @@ export const statsScreen: Screen = (app, root, raw) => {
               store.history = [];
               store.bandStats = {};
               app.save();
-              app.go('stats', bands);
+              app.go('stats', group);
             },
           },
           '記録をリセット',

@@ -29,7 +29,8 @@ export class AudioEngine {
   private volume = 0.4;
   private howls: Howl[] = [];
   private tones = new Set<Tone>();
-  private bed: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private bed: { src: AudioBufferSourceNode; gain: GainNode; eq: BiquadFilterNode[] } | null = null;
+  private bedEq: { freq: number; gain: number; q: number }[] = [];
   private bedToken = 0;
   private buffers = new Map<string, Promise<AudioBuffer>>();
 
@@ -233,11 +234,33 @@ export class AudioEngine {
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(BED_GAIN[source], now + 1);
-    src.connect(gain).connect(this.master!);
+    const eq = this.bedEq.map((x) => {
+      const f = ctx.createBiquadFilter();
+      f.type = 'peaking';
+      f.frequency.value = x.freq;
+      f.gain.value = x.gain;
+      f.Q.value = x.q;
+      return f;
+    });
+    [...eq, this.master!].reduce<AudioNode>((from, to) => from.connect(to), src.connect(gain));
     // 毎回同じ所から始まらないように、ランダムな位置から再生する
     src.start(now, Math.random() * buf.duration);
-    this.bed = { src, gain };
+    this.bed = { src, gain, eq };
     return true;
+  }
+
+  /** 背景音に PEQ をかける。フィルターの数は背景音を流し始めるときに決まる */
+  setBedEq(filters: { freq: number; gain: number; q: number }[]): void {
+    this.bedEq = filters.map((x) => ({ ...x }));
+    if (!this.bed || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.bed.eq.forEach((node, i) => {
+      const x = filters[i];
+      if (!x) return;
+      node.frequency.setTargetAtTime(x.freq, now, 0.02);
+      node.gain.setTargetAtTime(x.gain, now, 0.02);
+      node.Q.setTargetAtTime(x.q, now, 0.02);
+    });
   }
 
   stopBed(fade = 0.4): void {

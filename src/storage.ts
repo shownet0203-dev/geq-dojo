@@ -1,4 +1,5 @@
 import type { BandCount, Range } from './bands';
+import { targetDistance, type TargetOutcome } from './scoring';
 
 const KEY = 'geq-dojo:v1';
 
@@ -12,7 +13,11 @@ export const SOURCE_LABEL: Record<Source, string> = {
   voice: '声',
 };
 
+export type EqMode = 'geq' | 'peq';
+
 export interface Settings {
+  /** 練習する EQ の種類 */
+  eqMode: EqMode;
   bands: BandCount;
   threshold: 3 | 6 | 9 | 12;
   /** 0 = 無制限（自分で終了するまで続く） */
@@ -35,6 +40,8 @@ export interface Settings {
 
 export interface SessionRecord {
   date: string;
+  /** 省略時は GEQ（PEQ 追加前の記録） */
+  eqMode?: EqMode;
   bands: BandCount;
   count: number;
   threshold: number;
@@ -59,11 +66,12 @@ export interface Store {
   settings: Settings;
   best: Record<string, number>;
   history: SessionRecord[];
-  /** キーはバンド数（"15" / "31"） */
+  /** キーはバンド数（"15" / "31"）、または "peq"（最寄りの 31 バンドで集計） */
   bandStats: Record<string, BandStats>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  eqMode: 'geq',
   bands: 31,
   threshold: 6,
   count: 0,
@@ -80,12 +88,13 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 /** ベストスコアの記録キー。難しさが変わる条件（音源・上級オプション）ごとに分ける */
-export function bestKey(s: Pick<Settings, 'bands' | 'count' | 'source' | 'offset' | 'dual' | 'answerMode'>): string {
-  let key = `${s.bands}-${s.count}`;
+export function bestKey(s: Pick<Settings, 'eqMode' | 'bands' | 'count' | 'source' | 'offset' | 'dual' | 'answerMode'>): string {
+  const peq = s.eqMode === 'peq';
+  let key = `${peq ? 'peq' : s.bands}-${s.count}`;
   if (s.source !== 'howl') key += `-${s.source}`;
-  if (s.offset) key += '-offset';
+  if (s.offset && !peq) key += '-offset';
   if (s.dual) key += '-dual';
-  if (s.answerMode === 'tap') key += '-tap';
+  if (s.answerMode === 'tap' && !peq) key += '-tap';
   return key;
 }
 
@@ -115,11 +124,11 @@ export function saveStore(store: Store): void {
   }
 }
 
-export function recordBandStats(store: Store, bands: BandCount, targets: { correctIndex: number; answerIndex: number | null }[]): void {
-  const len = bands;
-  const st = (store.bandStats[String(bands)] ??= { n: Array(len).fill(0), hit: Array(len).fill(0) });
+export function recordBandStats(store: Store, group: BandCount | 'peq', targets: TargetOutcome[]): void {
+  const len = group === 'peq' ? 31 : group;
+  const st = (store.bandStats[String(group)] ??= { n: Array(len).fill(0), hit: Array(len).fill(0) });
   for (const t of targets) {
     st.n[t.correctIndex] = (st.n[t.correctIndex] ?? 0) + 1;
-    if (t.answerIndex === t.correctIndex) st.hit[t.correctIndex] = (st.hit[t.correctIndex] ?? 0) + 1;
+    if (targetDistance(t) === 0) st.hit[t.correctIndex] = (st.hit[t.correctIndex] ?? 0) + 1;
   }
 }

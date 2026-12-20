@@ -2,20 +2,11 @@ import type { Screen, SummaryData } from '../app';
 import { bandsFor, freqLabel, octaveStepThirds, qFor, REGION_LABEL, regionOf } from '../bands';
 import { effectiveThreshold, eqResponseDb, howlLevel } from '../eq';
 import { formatOctaves, generateSession, isPlayable, type QuestionResult } from '../game';
+import { exactLabel } from '../peq';
 import { assignAnswers, centsError, countOverCuts, scoreQuestion, targetDistance, type EndKind, type TargetOutcome } from '../scoring';
-import { settingChips } from './common';
 import { h, icon, ICONS } from './dom';
 import { createFader } from './fader';
-
-const LED_COUNT = 32;
-
-const fmtTime = (sec: number) => {
-  const s = Math.max(0, Math.ceil(sec));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
-
-/** ずらし出題のとき、実際の周波数を「1.72k」のように表示する */
-const exactLabel = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(2)}k` : `${Math.round(f)}`);
+import { createMeter, createPauseCard, createTrainHeader } from './trainparts';
 
 export const trainingScreen: Screen = (app, root) => {
   const s = { ...app.store.settings };
@@ -57,50 +48,10 @@ export const trainingScreen: Screen = (app, root) => {
   const current = () => questions[qi];
 
   // ---------- ヘッダー ----------
-  const qLabel = h('span', { class: 'mono muted' });
-  const progressFill = h('div', { class: 'progress-fill' });
-  const timerLabel = h('span', { class: 'muted tiny' }, s.timeLimit ? '残り時間' : '経過時間');
-  const timerEl = h('span', { class: 'mono stat-num' }, '0:00');
-  const scoreEl = h('span', { class: 'mono stat-num accent' }, '0');
-  const stopBtn = h('button', { type: 'button', class: 'btn danger stop-btn', onclick: () => onStop() }, icon(ICONS.stop, 14), '停止');
-
-  const header = h(
-    'header',
-    { class: 'train-header' },
-    h('span', { class: 'brand' }, 'GEQ道場'),
-    h('div', { class: 'progress-wrap' }, qLabel, h('div', { class: 'progress' }, progressFill)),
-    h('div', { class: 'hide-narrow' }, settingChips(s)),
-    h(
-      'div',
-      { class: 'header-right' },
-      h('div', { class: 'stat' }, timerLabel, timerEl),
-      h('div', { class: 'stat' }, h('span', { class: 'muted tiny' }, 'スコア'), scoreEl),
-      stopBtn,
-    ),
-  );
-
-  // ---------- ハウリングメーター ----------
-  const leds = Array.from({ length: LED_COUNT }, () => h('div', { class: 'led' }));
-  const msgEl = h('span', { class: 'meter-msg' }, defaultMsg);
-  const meterDot = h('span', { class: 'howl-dot' });
-  const meterLabel = h('span', { class: 'howl-label' }, 'HOWLING');
-  const meter = h(
-    'div',
-    { class: 'panel meter' },
-    h('div', { class: 'meter-status' }, meterDot, meterLabel),
-    h('div', { class: 'leds', 'aria-hidden': 'true' }, ...leds),
-    msgEl,
-  );
-
-  function renderMeter(level: number) {
-    const lit = Math.round((Math.min(level, 1.3) / 1.3) * LED_COUNT);
-    leds.forEach((el, i) => {
-      el.className = i >= lit ? 'led' : i >= 24 ? 'led on red' : i >= 15 ? 'led on amber' : 'led on green';
-    });
-    const active = level > 0.001 && state === 'playing';
-    meterDot.classList.toggle('on', active);
-    meterLabel.textContent = active ? 'HOWLING' : 'STOPPED';
-  }
+  const header = createTrainHeader(s, () => onStop());
+  const meter = createMeter(defaultMsg);
+  const msgEl = meter.msgEl;
+  const renderMeter = (level: number) => meter.render(level, state === 'playing');
 
   // ---------- GEQ ----------
   const faders = centers.map((f, i) =>
@@ -240,8 +191,8 @@ export const trainingScreen: Screen = (app, root) => {
     'main',
     { class: `screen training size-${s.faderSize} answer-${s.answerMode}${s.faderSize === 'auto' ? '' : ' sized'}` },
     rotateHint,
-    header,
-    meter,
+    header.el,
+    meter.el,
     minimap,
     panel,
     footer,
@@ -249,12 +200,7 @@ export const trainingScreen: Screen = (app, root) => {
   root.append(main, overlay);
 
   // ---------- 進行 ----------
-  function updateHeader() {
-    qLabel.textContent = endless ? `Q${qi + 1}` : `Q${qi + 1} / ${questions.length}`;
-    progressFill.style.width = `${(qi / questions.length) * 100}%`;
-    progressFill.parentElement!.hidden = endless;
-    scoreEl.textContent = String(total);
-  }
+  const updateHeader = () => header.update(qi, total);
 
   function startSound() {
     app.audio.startHowls(current().freqs);
@@ -509,34 +455,19 @@ export const trainingScreen: Screen = (app, root) => {
     state = 'paused';
     app.audio.stopAll();
     renderMeter(0);
-    const resumeBtn = h(
-      'button',
-      {
-        type: 'button',
-        class: 'btn primary big',
-        onclick: () => {
-          overlay.hidden = true;
-          state = 'playing';
-          runStart = performance.now();
-          running = true;
-          startSound();
-          onGainChange();
-        },
+    const { el, resumeBtn } = createPauseCard(results.length, {
+      resume: () => {
+        overlay.hidden = true;
+        state = 'playing';
+        runStart = performance.now();
+        running = true;
+        startSound();
+        onGainChange();
       },
-      '再開する',
-    );
-    overlay.replaceChildren(
-      h(
-        'div',
-        { class: 'result-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': '一時停止' },
-        h('div', { class: 'result-head' }, h('span', { class: 'verdict' }, '一時停止中'), h('span', { class: 'muted small' }, '音を止めました。再開するとハウリングがフェードインします。')),
-        resumeBtn,
-        results.length
-          ? h('button', { type: 'button', class: 'btn secondary', onclick: () => endSession() }, `ここで終了して結果を見る（${results.length}問）`)
-          : null,
-        h('button', { type: 'button', class: 'btn secondary', onclick: () => app.go('top') }, '記録せずにトップへ'),
-      ),
-    );
+      end: endSession,
+      quit: () => app.go('top'),
+    });
+    overlay.replaceChildren(el);
     overlay.hidden = false;
     resumeBtn.focus();
     pauseResume = resumeBtn;
@@ -608,16 +539,7 @@ export const trainingScreen: Screen = (app, root) => {
   window.addEventListener('resize', renderMinimap);
 
   const timer = window.setInterval(() => {
-    if (!running) return;
-    const t = elapsed();
-    if (s.timeLimit) {
-      const remain = s.timeLimit - t;
-      timerEl.textContent = fmtTime(remain);
-      timerEl.classList.toggle('danger-text', remain <= 5);
-      if (remain <= 0 && state === 'playing') finish('timeout');
-    } else {
-      timerEl.textContent = fmtTime(t);
-    }
+    if (running && header.tick(elapsed()) && state === 'playing') finish('timeout');
   }, 200);
 
   startQuestion();

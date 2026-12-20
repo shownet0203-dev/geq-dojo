@@ -1,6 +1,7 @@
 import type { Screen, SummaryData } from '../app';
 import { bandsFor, freqLabel } from '../bands';
-import { MAX_PER_QUESTION } from '../scoring';
+import { exactLabel } from '../peq';
+import { MAX_PER_QUESTION, targetDistance, type TargetOutcome } from '../scoring';
 import { bestKey, recordBandStats, SOURCE_LABEL } from '../storage';
 import { h } from './dom';
 
@@ -13,7 +14,14 @@ export const summaryScreen: Screen = (app, root, raw) => {
     return;
   }
   const { results, settings: s } = data;
-  const centers = bandsFor(s.bands);
+  const peq = s.eqMode === 'peq';
+  const bands = peq ? 31 : s.bands; // PEQ は最寄りの 31 バンドで集計する
+  const centers = bandsFor(bands);
+  const correctLabel = (t: TargetOutcome) => (peq ? exactLabel(t.freq) : freqLabel(centers[t.correctIndex]));
+  const answerLabel = (t: TargetOutcome) => {
+    if (t.answerIndex === null) return '—';
+    return peq && t.answerFreq != null ? exactLabel(t.answerFreq) : freqLabel(centers[t.answerIndex]);
+  };
   const total = results.reduce((a, r) => a + r.score.total, 0);
   const max = results.length * MAX_PER_QUESTION;
   const perfect = results.filter((r) => r.score.distance === 0).length;
@@ -32,20 +40,21 @@ export const summaryScreen: Screen = (app, root, raw) => {
   if (isBest) app.store.best[key] = value;
   app.store.history.push({
     date: new Date().toISOString(),
-    bands: s.bands,
+    eqMode: s.eqMode,
+    bands,
     count: results.length,
     threshold: s.threshold,
     source: s.source,
-    offset: s.offset,
+    offset: s.offset && !peq,
     dual: s.dual,
-    answerMode: s.answerMode,
+    answerMode: peq ? undefined : s.answerMode,
     score: total,
     max,
     perfect,
     near,
     miss,
   });
-  for (const r of results) recordBandStats(app.store, s.bands, r.targets);
+  for (const r of results) recordBandStats(app.store, peq ? 'peq' : s.bands, r.targets);
   app.save();
 
   const needBreak = app.playStartedAt !== null && Date.now() - app.playStartedAt > BREAK_AFTER_MS;
@@ -53,8 +62,8 @@ export const summaryScreen: Screen = (app, root, raw) => {
 
   /** はずれ・おしいだった正解帯域（練習モードで強調する） */
   const weakBands = () => ({
-    bands: s.bands,
-    highlight: results.flatMap((r) => r.targets.filter((t) => t.answerIndex !== t.correctIndex).map((t) => t.correctIndex)),
+    bands,
+    highlight: results.flatMap((r) => r.targets.filter((t) => targetDistance(t) !== 0).map((t) => t.correctIndex)),
   });
 
   const stat = (n: number, label: string, cls: string) =>
@@ -67,7 +76,7 @@ export const summaryScreen: Screen = (app, root, raw) => {
       h(
         'div',
         { class: 'summary-head' },
-        h('span', { class: 'muted small' }, `セッション終了 · ${s.bands}バンド · ${SOURCE_LABEL[s.source]} · 判定 -${s.threshold}dB`),
+        h('span', { class: 'muted small' }, `セッション終了 · ${peq ? '4バンドPEQ' : `${s.bands}バンド`} · ${SOURCE_LABEL[s.source]} · 判定 -${s.threshold}dB`),
         h('span', { class: 'mono total' }, String(total)),
         h(
           'span',
@@ -89,13 +98,13 @@ export const summaryScreen: Screen = (app, root, raw) => {
             'div',
             { class: 'tr mono' },
             h('span', { class: 'muted' }, String(i + 1)),
-            h('span', null, r.targets.map((t) => freqLabel(centers[t.correctIndex])).join(' / ')),
+            h('span', null, r.targets.map(correctLabel).join(' / ')),
             h(
               'span',
               { class: cls },
               r.kind === 'gaveup'
                 ? 'ギブ'
-                : r.targets.map((t) => (t.answerIndex !== null ? freqLabel(centers[t.answerIndex]) : '—')).join(' / '),
+                : r.targets.map(answerLabel).join(' / '),
             ),
             h('span', { class: 'right' }, String(r.score.total)),
           );

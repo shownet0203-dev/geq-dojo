@@ -14,6 +14,7 @@ type Opt<K extends keyof Settings> = { value: Settings[K]; label: string };
 
 export const settingsScreen: Screen = (app, root) => {
   const s = app.store.settings;
+  const peq = s.eqMode === 'peq';
 
   function update<K extends keyof Settings>(key: K, value: Settings[K]) {
     s[key] = value;
@@ -57,10 +58,16 @@ export const settingsScreen: Screen = (app, root) => {
       'main',
       { class: 'screen narrow settings' },
       backHeader('設定', () => app.go('top')),
-      group('bands', 'バンド数', [
-        { value: 15, label: '15（かんたん）' },
-        { value: 31, label: '31（標準）' },
+      group('eqMode', 'EQの種類', [
+        { value: 'geq', label: 'GEQ（グラフィック）' },
+        { value: 'peq', label: 'PEQ（4バンド）' },
       ]),
+      peq
+        ? h('p', { class: 'muted small' }, '周波数・ゲイン・Q を動かしてハウリングを止め、追い込んだら「決定」で答えます。得点は周波数の誤差で決まり、必要以上に広くカットすると減点です。')
+        : group('bands', 'バンド数', [
+            { value: 15, label: '15（かんたん）' },
+            { value: 31, label: '31（標準）' },
+          ]),
       group('source', '音源', [
         { value: 'howl', label: 'ハウリング' },
         { value: 'noise', label: 'ノイズ' },
@@ -91,23 +98,27 @@ export const settingsScreen: Screen = (app, root) => {
         { value: 20, label: '20問' },
         { value: 0, label: '無制限' },
       ]),
-      group('answerMode', '回答方法', [
-        { value: 'fader', label: 'フェーダー' },
-        { value: 'tap', label: 'タップで回答' },
-      ]),
-      h(
-        'p',
-        { class: 'muted small' },
-        s.answerMode === 'tap'
-          ? 'フェーダー画面のまま、鳴っている帯域のフェーダーをタップして答えます。正解するまで続き、正解するとそのまま次の問題に進みます。得点は最初の答えの誤差で決まり、はずれ1回につき10点減点です。'
-          : 'フェーダーを下げて、ハウリングが止まったら正解です。',
-      ),
-      group('faderSize', 'フェーダーのサイズ', [
-        { value: 'auto', label: '自動' },
-        { value: 's', label: '小' },
-        { value: 'm', label: '中' },
-        { value: 'l', label: '大' },
-      ]),
+      ...(peq
+        ? []
+        : [
+            group('answerMode', '回答方法', [
+              { value: 'fader', label: 'フェーダー' },
+              { value: 'tap', label: 'タップで回答' },
+            ]),
+            h(
+              'p',
+              { class: 'muted small' },
+              s.answerMode === 'tap'
+                ? 'フェーダー画面のまま、鳴っている帯域のフェーダーをタップして答えます。正解するまで続き、正解するとそのまま次の問題に進みます。得点は最初の答えの誤差で決まり、はずれ1回につき10点減点です。'
+                : 'フェーダーを下げて、ハウリングが止まったら正解です。',
+            ),
+            group('faderSize', 'フェーダーのサイズ', [
+              { value: 'auto', label: '自動' },
+              { value: 's', label: '小' },
+              { value: 'm', label: '中' },
+              { value: 'l', label: '大' },
+            ]),
+          ]),
       group('theme', 'テーマ', [
         { value: 'mixer', label: 'ミキサー風' },
         { value: 'flat', label: 'フラット' },
@@ -119,7 +130,7 @@ export const settingsScreen: Screen = (app, root) => {
         h(
           'div',
           { class: 'toggle-list' },
-          toggle('offset', '周波数を中心からずらす', '実際の現場のように、ハウリングがバンドの中心周波数からずれて起こります'),
+          peq ? null : toggle('offset', '周波数を中心からずらす', '実際の現場のように、ハウリングがバンドの中心周波数からずれて起こります'),
           toggle('dual', '2か所同時にハウリング', '2つのハウリングを同時に止めます（得点は2か所の平均）'),
         ),
       ),
@@ -132,8 +143,8 @@ export const settingsScreen: Screen = (app, root) => {
             type: 'button',
             class: 'link-btn',
             onclick: () => {
-              const { volume, skipNotice } = s;
-              Object.assign(s, DEFAULT_SETTINGS, { volume, skipNotice });
+              const { eqMode, volume, skipNotice } = s;
+              Object.assign(s, DEFAULT_SETTINGS, { eqMode, volume, skipNotice });
               app.save();
               app.applyTheme();
               app.go('settings');

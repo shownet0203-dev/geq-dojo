@@ -2,6 +2,7 @@ import './style.css';
 import type { App, Screen, ScreenName } from './app';
 import { AudioEngine } from './audio';
 import { loadStore, saveStore } from './storage';
+import { peqTrainingScreen } from './ui/peqtraining';
 import { practiceScreen } from './ui/practice';
 import { safetyScreen } from './ui/safety';
 import { settingsScreen } from './ui/settings';
@@ -14,7 +15,7 @@ const screens: Record<ScreenName, Screen> = {
   top: topScreen,
   safety: safetyScreen,
   settings: settingsScreen,
-  training: trainingScreen,
+  training: (app, root, data) => (app.store.settings.eqMode === 'peq' ? peqTrainingScreen : trainingScreen)(app, root, data),
   summary: summaryScreen,
   practice: practiceScreen,
   stats: statsScreen,

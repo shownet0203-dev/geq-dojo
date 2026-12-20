@@ -1,5 +1,5 @@
 import type { Screen } from '../app';
-import { bestKey, SOURCE_LABEL } from '../storage';
+import { bestKey, SOURCE_LABEL, type EqMode } from '../storage';
 import { enterToClick, settingChips } from './common';
 import { h, icon, ICONS } from './dom';
 
@@ -7,6 +7,7 @@ const DECOR = [30, 34, 38, 40, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 6
 
 export const topScreen: Screen = (app, root) => {
   const s = app.store.settings;
+  const peq = s.eqMode === 'peq';
   const best = app.store.best[bestKey(s)];
 
   const startBtn = h(
@@ -16,6 +17,31 @@ export const topScreen: Screen = (app, root) => {
     h('span', { class: 'kbd-only kbd-key' }, 'Enter'),
   ) as HTMLButtonElement;
 
+  const modes: [EqMode, string][] = [
+    ['geq', 'GEQ（グラフィック）'],
+    ['peq', 'PEQ（4バンド）'],
+  ];
+  const modeSwitch = h(
+    'div',
+    { class: 'segment', role: 'group', 'aria-label': '練習するEQ' },
+    ...modes.map(([mode, label]) =>
+      h(
+        'button',
+        {
+          type: 'button',
+          class: mode === s.eqMode ? 'seg on' : 'seg',
+          'aria-pressed': String(mode === s.eqMode),
+          onclick: () => {
+            s.eqMode = mode;
+            app.save();
+            app.go('top');
+          },
+        },
+        label,
+      ),
+    ),
+  );
+
   root.append(
     h(
       'main',
@@ -23,7 +49,7 @@ export const topScreen: Screen = (app, root) => {
       h(
         'div',
         { class: 'hero' },
-        h('span', { class: 'eyebrow' }, 'GRAPHIC EQ TRAINER'),
+        h('span', { class: 'eyebrow' }, peq ? 'PARAMETRIC EQ TRAINER' : 'GRAPHIC EQ TRAINER'),
         h('h1', { class: 'title' }, 'GEQ道場'),
         h('p', { class: 'lead' }, 'ハウリングを聴き分けて、止める。'),
       ),
@@ -35,6 +61,7 @@ export const topScreen: Screen = (app, root) => {
       h(
         'div',
         { class: 'stack' },
+        modeSwitch,
         startBtn,
         settingChips(s),
       ),
@@ -48,7 +75,7 @@ export const topScreen: Screen = (app, root) => {
       h(
         'div',
         { class: 'panel row-between' },
-        h('span', { class: 'muted' }, `${s.count ? 'ベスト' : 'ベスト平均'}（${s.bands}バンド・${SOURCE_LABEL[s.source]}${s.offset ? '・ずらし' : ''}${s.dual ? '・2か所' : ''}${s.answerMode === 'tap' ? '・タップ' : ''}・${s.count ? `${s.count}問` : '無制限'}）`),
+        h('span', { class: 'muted' }, `${s.count ? 'ベスト' : 'ベスト平均'}（${peq ? 'PEQ' : `${s.bands}バンド`}・${SOURCE_LABEL[s.source]}${s.offset && !peq ? '・ずらし' : ''}${s.dual ? '・2か所' : ''}${s.answerMode === 'tap' && !peq ? '・タップ' : ''}・${s.count ? `${s.count}問` : '無制限'}）`),
         h('span', { class: 'mono big-num' }, best != null ? (s.count ? String(best) : `${best}点/問`) : '—'),
       ),
       h(
